@@ -30,6 +30,7 @@ Stand: 5. Dezember 2026 (Rev. 2, mit Alex' ersten Antworten) · Status: Entwurf 
 | Audio | DJI Mic 2 (2 Sender, 1 Empfänger) pro Raum im Stereo-Modus, Arzt links / Patient rechts, Empfänger per USB-C am iPad | Alex, 5.12. |
 | Sprache | Pilot in Tirol: starker Dialekt; sonst gelegentlich Englisch | Alex, 5.12. |
 | Assistenz | redet wahrscheinlich mit, vorerst ohne eigenes Mikro | Alex, 5.12. |
+| Arbeitsplätze | Ordinationssoftware läuft wahrscheinlich auch in den Behandlungsräumen auf Macs (iMacs) | Alex, 6.12. |
 | Räume | 2–3 Behandlungsräume | Alex, 5.12. |
 | Internet | Server braucht im Betrieb kein Internet; Updates manuell oder über ein kontrolliertes Fenster | Prinzip „alles lokal" |
 | Ordinationssoftware | noch unbekannt, bestimmt die Übergabe fast vollständig; Chairside soll den Tagesplan von dort lesen | Frage F10 |
@@ -208,6 +209,8 @@ Nur Ärzt:innen geben frei. Eine Freigabe ist eine signierte Aktion (Benutzer, Z
 1. **Offizielle Schnittstelle oder Importformat** der Ordinationssoftware (API, Importordner, Austauschformat). Stabil, aber nur möglich, wenn der Hersteller sie anbietet.
 2. **Desktop-Agent** am Arbeitsplatz-Mac, der über die macOS-Bedienungshilfen Text in die richtigen Felder setzt. Funktioniert ohne Hersteller, ist aber **zerbrechlich**: Jedes Update der Software kann Feldpositionen ändern. Braucht Tests nach jedem Update und eine Kontrolle „Text ist angekommen".
 3. **Kopieren mit einem Klick** (strukturierter Text in die Zwischenablage, Abschnitt für Abschnitt). Kein Automatismus, aber immer möglich und als Rückfallebene Pflicht.
+
+Da die Ordinationssoftware wahrscheinlich auch im Behandlungsraum auf einem Mac läuft, passt dort gut die Mac-App von Chairside: Freigabe am Raum-Mac, und Variante 2 oder 3 direkt dort, wo die Akte der Patientin / des Patienten ohnehin offen ist. Das iPad bleibt für Aufnahme und schnelle Rückfragen mit Handschuhen.
 
 Für den Pilot würde ich mit Variante 3 anfangen und parallel klären, ob 1 geht. Variante 2 nur, wenn 1 nicht geht und 3 im Alltag zu mühsam ist.
 
