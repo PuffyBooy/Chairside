@@ -30,6 +30,10 @@ Stand: 5. Dezember 2026 (Rev. 2, mit Alex' ersten Antworten) · Status: Entwurf 
 | Audio | DJI Mic 2 (2 Sender, 1 Empfänger) pro Raum im Stereo-Modus, Arzt links / Patient rechts, Empfänger per USB-C am iPad | Alex, 5.12. |
 | Sprache | Pilot in Tirol: starker Dialekt; sonst gelegentlich Englisch | Alex, 5.12. |
 | Assistenz | redet wahrscheinlich mit, vorerst ohne eigenes Mikro | Alex, 5.12. |
+| Personal | 2 Ärzt:innen (Alex' Onkel und eine Kollegin), mehrere Assistent:innen und Zahntechniker:innen | Alex, 6.12. |
+| Ablauf | Kein Diktat bisher, alles ergibt sich aus dem Gespräch; Behandlung ca. 30 min | Alex, 6.12. |
+| Patient:innen | überwiegend privat | Alex, 6.12. |
+| Einwilligung | einmal pro Patient:in, gilt bis Widerruf | Alex, 6.12. |
 | Arbeitsplätze | Ordinationssoftware läuft wahrscheinlich auch in den Behandlungsräumen auf Macs (iMacs) | Alex, 6.12. |
 | Räume | 2–3 Behandlungsräume | Alex, 5.12. |
 | Internet | Server braucht im Betrieb kein Internet; Updates manuell oder über ein kontrolliertes Fenster | Prinzip „alles lokal" |
@@ -39,6 +43,15 @@ Stand: 5. Dezember 2026 (Rev. 2, mit Alex' ersten Antworten) · Status: Entwurf 
 ---
 
 ## 2. Architektur im Überblick
+
+**Grundsatz (mit Alex abgestimmt, 6.12.):** Ein zentraler Server verarbeitet alles. iPads und Macs sind reine Clients, die nur über die API zugreifen. Auf den Clients läuft kein Modell und es liegen dort keine Daten dauerhaft.
+
+**Warum der Server trotzdem ein Mac mini sein sollte**, obwohl es kein Mac sein muss:
+- Apple Silicon teilt den Speicher zwischen CPU und GPU. Mit 64 GB passen Whisper, Diarisierung und ein 30-B-Sprachmodell gleichzeitig hinein. Eine Grafikkarte im PC hat 24–32 GB eigenen Speicher, das wird knapp.
+- Leise, klein, wenig Strom (unter 100 W unter Last), läuft jahrelang durch. Ein PC mit großer Grafikkarte ist lauter, braucht deutlich mehr Strom und mehr Pflege (Treiber, CUDA-Versionen).
+- Die Praxis kennt Macs.
+- **Wann ein PC mit NVIDIA-Karte besser wäre:** wenn später viele Räume gleichzeitig live laufen oder mehrere Praxen an einem Server hängen. Dafür ist die Modellschicht austauschbar gebaut (Ollama/MLX hinter einer Schnittstelle), und die Wahl kann später fallen. Reicht der Mac mini nicht, wäre der nächste Schritt ein Mac Studio.
+
 
 ```
  Behandlungsraum                                 Mac mini (Server)
@@ -142,7 +155,7 @@ Das ist der Teil, bei dem ich am meisten Vorbehalte habe.
 Drei Stufen, von billig nach teuer:
 
 1. **Kanal** (aus 3.4). Erledigt geschätzt den Großteil.
-2. **Stimmprofil** der Ärztin / des Arztes (und der Assistenz, falls gewünscht): einmalig 1–2 Minuten einsprechen, daraus ein Sprecher-Embedding. Jeder Abschnitt wird damit verglichen. Warum: bestätigt Stufe 1 und erkennt Vertretungen.
+2. **Stimmprofil** beider Ärzt:innen (und der Assistenz, falls gewünscht): einmalig 1–2 Minuten einsprechen, daraus ein Sprecher-Embedding. Jeder Abschnitt wird damit verglichen. Warum: bestätigt Stufe 1 und erkennt Vertretungen.
 3. **Diarisierung (pyannote community-1 oder Sortformer)** nur, wenn Stufe 1 und 2 widersprechen oder eine dritte Stimme auftaucht. Warum nicht immer: kostet Rechenzeit und ist bei zwei sauberen Kanälen schlechter als der Kanal selbst.
 
 **Die Assistenz hat vorerst kein Mikrofon,** spricht aber wahrscheinlich mit. Sie landet meist leise auf dem Arzt-Kanal. Das muss Stufe 2/3 lösen, oder die Assistenz bekommt ein drittes Mikro (Frage F2).
@@ -203,7 +216,7 @@ geplant → aufnahme → transkription → entwurf → rückfragen_offen → ber
                      ↘ übergabe_fehlgeschlagen → (erneut) übertragen
 abgebrochen / verworfen  (jederzeit, mit Grund, Audio sofort gelöscht)
 ```
-Nur Ärzt:innen geben frei. Eine Freigabe ist eine signierte Aktion (Benutzer, Zeitpunkt, Prüfsumme des Eintrags) im Audit-Log. Nach der Freigabe ist der Eintrag in Chairside unveränderlich; Korrekturen erfolgen in der Ordinationssoftware.
+Nur Ärzt:innen geben frei, jede:r die eigenen Behandlungen (Vertretungsregel offen). Eine Freigabe ist eine signierte Aktion (Benutzer, Zeitpunkt, Prüfsumme des Eintrags) im Audit-Log. Nach der Freigabe ist der Eintrag in Chairside unveränderlich; Korrekturen erfolgen in der Ordinationssoftware.
 
 **Übergabe-Adapter**, je nach Software, in dieser Reihenfolge der Vorliebe:
 1. **Offizielle Schnittstelle oder Importformat** der Ordinationssoftware (API, Importordner, Austauschformat). Stabil, aber nur möglich, wenn der Hersteller sie anbietet.
@@ -216,7 +229,7 @@ Für den Pilot würde ich mit Variante 3 anfangen und parallel klären, ob 1 geh
 
 ### 3.11 Einwilligung, Löschung, Audit
 
-- **Einwilligung** pro Patient:in: Textversion, Zeitpunkt, wer sie eingeholt hat, Form (unterschrieben auf dem iPad oder Papier gescannt), Umfang (Aufnahme ja/nein, Nutzung anonymisierter Ausschnitte für Stilbeispiele ja/nein). Widerruf jederzeit, mit sofortiger Löschung offener Aufnahmen.
+- **Einwilligung** einmal pro Patient:in, gültig bis zum Widerruf. Ändert sich der Einwilligungstext wesentlich, wird bei der nächsten Behandlung neu gefragt. Gespeichert werden: Textversion, Zeitpunkt, wer sie eingeholt hat, Form (unterschrieben auf dem iPad oder Papier gescannt), Umfang (Aufnahme ja/nein, Nutzung anonymisierter Ausschnitte für Stilbeispiele ja/nein). Widerruf jederzeit, mit sofortiger Löschung offener Aufnahmen.
 - **Ohne gültige Einwilligung ist der Aufnahmeknopf gesperrt.** Warum technisch erzwingen statt nur anzeigen: In der Hektik vergisst man es sonst.
 - **Löschfristen (Vorschlag, Anwalt prüfen):**
   - Audio: sofort nach erfolgreicher Übergabe, spätestens nach 7 Tagen, auch ohne Freigabe.
@@ -400,8 +413,9 @@ Alle Zahlen sind **Schätzungen, nicht gemessen**. Der erste Prototyp muss sie a
 2. **Native Apps statt Web.** Löst das Stereo-Problem, heißt aber: Xcode, Apple-Developer-Konto, App-Verteilung per TestFlight, Hintergrundaufnahme auf dem iPad. Machbar, aber Arbeit, und gebaut werden kann nur auf einem Mac.
 3. **Übergabe an die Ordinationssoftware.** Ohne offizielle Schnittstelle bleibt es Kopieren oder ein zerbrechlicher Agent. Das ist eher eine Frage an den Hersteller als an uns.
 4. **„Null Nacharbeit" ist ein Ziel, kein Startzustand.** Realistisch ist am Anfang: lesen, ein, zwei Rückfragen antippen, freigeben. Die Rückfragen sind genau die Nacharbeit, die wir in Kauf nehmen, statt Fehler zu riskieren.
-5. **Regelsatz für Leistungen.** Fachlich aufwändig und nur mit der Praxis zusammen machbar. Ohne gute Regeln ist das Leistungsfeld wertlos.
-6. **Ein einziger Rechner.** Einfach, aber ein Ausfall stoppt Chairside. Akzeptabel, weil die Praxis ohne Chairside weiterarbeiten kann.
+5. **Kein Diktat.** Weil alles aus dem normalen Gespräch kommt, muss das Modell Zahn, Flächen und Therapie aus Nebensätzen zusammensetzen. Das ist schwerer als ein Diktat und erzeugt mehr Rückfragen. Eine kurze Gewohnheit wie „Zusammenfassung: sechsunddreißig, MO, Komposit“ am Ende würde viel helfen, ist aber eine Bitte an die Ärzt:innen, kein Muss.
+6. **Regelsatz für Leistungen.** Fachlich aufwändig und nur mit der Praxis zusammen machbar. Ohne gute Regeln ist das Leistungsfeld wertlos.
+7. **Ein einziger Rechner.** Einfach, aber ein Ausfall stoppt Chairside. Akzeptabel, weil die Praxis ohne Chairside weiterarbeiten kann.
 
 ---
 
@@ -425,31 +439,31 @@ Phase 0 und 1 entscheiden, ob sich der Rest lohnt. Ich würde vorher nichts von 
 ## 11. Offene Fragen
 
 **Praxis und Ablauf**
-- ~~F1~~ 2–3 Räume. Offen: Wie viele Ärzt:innen?
+- ~~F1~~ 2–3 Räume, 2 Ärzt:innen.
 - ~~F2~~ Assistenz redet mit, vorerst ohne Mikro. Offen: Soll sie im Transkript als eigene Sprecherin vorkommen?
 - ~~F3~~ DJI Mic 2, Empfänger am iPad. Offen: Wie gut ist das WLAN in den Räumen?
-- **F4** Wie lang ist eine typische Behandlung, und wie viele gibt es am Tag?
-- **F5** Wer holt die Aufnahme-Einwilligung ein (Rezeption beim Erstkontakt, Assistenz im Raum)? Einmalig oder pro Besuch?
+- ~~F4~~ ca. 30 min. (Ursprünglich: Wie lang ist eine typische Behandlung, und wie viele gibt es am Tag?)
+- ~~F5~~ einmal pro Patient:in; offen, wer sie einholt. (Ursprünglich: Wer holt die Aufnahme-Einwilligung ein (Rezeption beim Erstkontakt, Assistenz im Raum)? Einmalig oder pro Besuch?)
 - ~~F6~~ Die Ärztin / der Arzt liest und gibt frei; Endentwurf reicht vorerst. (Ursprünglich: Reicht ein Entwurf nach dem Ende, oder soll während der Behandlung eine Live-Vorschau mitlaufen?)
 - **F7** Wer gibt frei: nur die behandelnde Ärztin / der behandelnde Arzt, oder auch eine Vertretung?
 
 **Sprache**
 - ~~F8~~ Tirol, starker Dialekt; sonst nur Englisch. (Ursprünglich: Wie stark ist der Dialekt im Gespräch, bei der Ärztin / dem Arzt und bei den Patient:innen? Gibt es oft andere Sprachen (z. B. Englisch, BKS, Türkisch)?)
-- **F9** Diktiert die Ärztin / der Arzt Befunde schon heute (z. B. „sechsunddreißig MO Karies") oder ergibt sich alles aus dem Gespräch?
+- ~~F9~~ kein Diktat. (Ursprünglich: Diktiert die Ärztin / der Arzt Befunde schon heute (z. B. „sechsunddreißig MO Karies") oder ergibt sich alles aus dem Gespräch?)
 
 **Bestehende Software**
 - **F10** (noch offen) Welche Ordinationssoftware läuft in der Praxis, welche Version, auf welchem Rechner? Gibt es dort eine Import-Schnittstelle oder einen Ansprechpartner beim Hersteller?
 - ~~F11~~ Chairside liest den Tagesplan aus der Ordinationssoftware.
 - **F12** Wer erstellt mit uns den ersten Regelsatz für Leistungen, und für welche Behandlungen zuerst (Vorschlag: die zehn häufigsten)?
-- **F13** Kassenpatient:innen, Privatpatient:innen oder beides im Pilot?
+- ~~F13~~ überwiegend privat.
 
 **Technik**
 - **F14** Ist der Mac mini schon da, und darf er ausschließlich für Chairside laufen?
 - **F15** Gibt es jemanden in der Praxis oder einen IT-Dienstleister, der Netzwerk, Zertifikate auf den iPads und Sicherungen betreuen kann?
 - ~~F16~~ Alles nativ (iPad und Mac).
-- **F17** Wer programmiert: du allein, mit mir, oder mit weiteren Leuten? Davon hängt ab, wie viel Struktur und Tests am Anfang sinnvoll sind.
+- ~~F17~~ Alex und Claude gemeinsam, gebaut auf Alex' Mac. (Ursprünglich: Wer programmiert: du allein, mit mir, oder mit weiteren Leuten? Davon hängt ab, wie viel Struktur und Tests am Anfang sinnvoll sind.)
 
 **Recht**
-- **F18** Gibt es schon eine Anwältin / einen Anwalt oder eine Datenschutzberatung für die DSFA und die Einwilligungstexte?
+- **F18** (noch offen: Anwalt und Datenschutz noch nicht beauftragt) Gibt es schon eine Anwältin / einen Anwalt oder eine Datenschutzberatung für die DSFA und die Einwilligungstexte?
 - **F19** Wie lange dürfen bzw. sollen Transkripte nach der Übergabe in Chairside bleiben (Vorschlag 30 Tage)?
 - **F20** Sollen freigegebene, pseudonymisierte Einträge als Stilbeispiele verwendet werden dürfen? Das braucht eine eigene Einwilligung und eine rechtliche Prüfung.
