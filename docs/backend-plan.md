@@ -1,6 +1,6 @@
 # Chairside – Backend-Plan
 
-Stand: 5. Dezember 2026 · Status: Entwurf zur Diskussion
+Stand: 5. Dezember 2026 (Rev. 2, mit Alex' ersten Antworten) · Status: Entwurf zur Diskussion
 
 > **Hinweis Recht:** Alle Aussagen zu DSGVO, MDR, AI Act, Dokumentationspflichten und Aufbewahrungsfristen in diesem Dokument sind technische Annahmen, keine Rechtsberatung. Sie müssen von einer Fachanwältin bzw. einem Fachanwalt für Medizin- und Datenschutzrecht geprüft werden, bevor echte Patientendaten verarbeitet werden.
 
@@ -26,11 +26,13 @@ Stand: 5. Dezember 2026 · Status: Entwurf zur Diskussion
 | Thema | Annahme | Quelle |
 |---|---|---|
 | Server | Mac mini M4 Pro, 64 GB RAM, im LAN der Praxis | Brief |
-| Clients | iPad pro Behandlungsraum, Mac als Zentrale; zuerst Web-UI, später native Apps | Brief |
-| Audio | 2 Funk-Ansteckmikros pro Raum, Stereo, Arzt links / Patient rechts | Brief |
-| Räume | **unbekannt**, ich plane mit 2–4 gleichzeitig aktiven Räumen | Frage F1 |
+| Clients | iPad pro Behandlungsraum, Mac als Zentrale, **beide als native Apps** (SwiftUI, gemeinsame Codebasis); keine Web-UI | Alex, 5.12. |
+| Audio | DJI Mic 2 (2 Sender, 1 Empfänger) pro Raum im Stereo-Modus, Arzt links / Patient rechts, Empfänger per USB-C am iPad | Alex, 5.12. |
+| Sprache | Pilot in Tirol: starker Dialekt; sonst gelegentlich Englisch | Alex, 5.12. |
+| Assistenz | redet wahrscheinlich mit, vorerst ohne eigenes Mikro | Alex, 5.12. |
+| Räume | 2–3 Behandlungsräume | Alex, 5.12. |
 | Internet | Server braucht im Betrieb kein Internet; Updates manuell oder über ein kontrolliertes Fenster | Prinzip „alles lokal" |
-| Ordinationssoftware | **unbekannt**, bestimmt die Übergabe fast vollständig | Frage F10 |
+| Ordinationssoftware | noch unbekannt, bestimmt die Übergabe fast vollständig; Chairside soll den Tagesplan von dort lesen | Frage F10 |
 | Regulatorik | Chairside bleibt Dokumentationswerkzeug ohne Diagnose- oder Therapievorschläge, Ziel höchstens MDR Klasse I, eher gar kein Medizinprodukt | Brief, Anwalt prüfen |
 
 ---
@@ -49,7 +51,7 @@ Stand: 5. Dezember 2026 · Status: Entwurf zur Diskussion
                                                  │   ├─ VAD + Filter         (CPU)               │
  Zentrale                                        │   ├─ ASR Whisper MLX      (GPU)               │
 ┌──────────────────────┐   HTTPS                 │   ├─ Sprecherzuordnung    (CPU/GPU)           │
-│ Mac: Browser / App   │ ───────────────────────▶│   ├─ Extraktion LLM       (GPU, Ollama/MLX)   │
+│ Mac: native App      │ ───────────────────────▶│   ├─ Extraktion LLM       (GPU, Ollama/MLX)   │
 │ Kalender, Akte,      │                         │   ├─ Prüfung + Rückfragen (deterministisch)   │
 │ Abrechnung, Lernen   │                         │   └─ Regel-Engine Leistungen                  │
 └──────────────────────┘                         │                                               │
@@ -74,7 +76,7 @@ Stand: 5. Dezember 2026 · Status: Entwurf zur Diskussion
 | Entscheidung | Warum | Verworfen |
 |---|---|---|
 | Python 3.12, Abhängigkeiten mit `uv` gesperrt | MLX, mlx-whisper, pyannote, Silero-VAD sind Python-first. `uv` liefert reproduzierbare Installationen in Sekunden. | Node/Go: alle ML-Teile bräuchten trotzdem Python. |
-| FastAPI + uvicorn | Async für viele WebSockets, Pydantic für Schemas, die wir sowieso für das JSON des Eintrags brauchen. OpenAPI gratis für spätere native Apps. | Django: zu viel Ballast für eine API ohne Server-Templates. |
+| FastAPI + uvicorn | Async für viele WebSockets, Pydantic für Schemas, die wir sowieso für das JSON des Eintrags brauchen. OpenAPI gratis, daraus der Swift-Client für die Apps. | Django: zu viel Ballast für eine API ohne Server-Templates. |
 | `launchd`-Dienste direkt auf macOS | Metal/GPU ist nur nativ erreichbar. Automatischer Neustart, Start beim Hochfahren. | Docker: kein GPU-Zugriff auf macOS, Modelle wären nur über CPU nutzbar. |
 | Job-Warteschlange als Tabelle in SQLite | Ein Rechner, wenige Jobs pro Minute. Jobs überleben Neustarts, ohne Redis oder RabbitMQ zu betreiben. | Redis/Celery: zusätzlicher Dienst ohne Gewinn bei dieser Last. |
 | Modelle werden offline installiert und mit Prüfsumme festgehalten | Kein Download im Betrieb, gleiche Ergebnisse nach jedem Neustart, nachvollziehbar welche Version einen Eintrag erzeugt hat. | Automatische Modell-Updates: verändern Verhalten ohne Freigabe. |
@@ -92,11 +94,15 @@ Stand: 5. Dezember 2026 · Status: Entwurf zur Diskussion
 
 Das ist der Teil, bei dem ich am meisten Vorbehalte habe.
 
-**Weg des Signals:** Funkempfänger (2 Kanäle) → USB-C → iPad → WLAN → Server.
+**Weg des Signals:** DJI Mic 2, zwei Sender am Revers von Ärztin/Arzt und Patient:in → Empfänger im Stereo-Modus (Sender 1 links, Sender 2 rechts) → USB-C → iPad-App → WLAN → Server.
 
-**Problem Web-UI auf dem iPad:** Safari liefert über `getUserMedia` nicht zuverlässig zwei getrennte Kanäle eines USB-Interfaces, und Echo-Unterdrückung bzw. automatische Pegelanpassung sind schwer vollständig abzuschalten. Wenn die Kanäle vermischt ankommen, fällt unser wichtigster Sprecherhinweis weg.
+**Entscheidung: alles nativ (SwiftUI) statt Web-UI.** Safari liefert die zwei Kanäle eines USB-Empfängers nicht verlässlich getrennt und schaltet Echo-Unterdrückung und Pegelautomatik nicht sicher ab. Eine native App mit `AVAudioEngine` bekommt die Kanäle sauber. Da iPad und Mac dieselbe SwiftUI-Codebasis nutzen können, ist eine native Zentrale kaum Mehraufwand gegenüber einer Web-UI, und wir bauen die Oberfläche nur einmal.
 
-**Empfehlung:** Die Web-UI für alles außer der Aufnahme. Für die Aufnahme sehr früh eine **kleine native iPad-App** (Swift, `AVAudioEngine`), die nur aufnimmt, puffert und sendet und den Rest als Web-Ansicht zeigt. Das ist kein großer Aufwand und nimmt das größte technische Risiko vom Tisch. Alternative: Empfänger direkt an einen kleinen Rechner im Raum oder per Kabel an den Server, abhängig vom Gebäude (Frage F3).
+**Was dabei zu beachten ist:**
+- Der eingebaute Rauschfilter des DJI-Empfängers kann Sprache für die Erkennung verschlechtern. Im Mikrofon-Test beides vergleichen (an/aus).
+- Die Sender können zusätzlich intern aufnehmen. Für den ersten Test (Phase 0) heißt das: Aufnahmen ganz ohne App, direkt von den Sendern, reichen zum Messen der Erkennung.
+- Die App muss im Hintergrund weiter aufnehmen, auch wenn das iPad gesperrt wird (Audio-Hintergrundmodus).
+- Verteilung über ein Apple-Developer-Konto (99 € im Jahr) per TestFlight bzw. als interne App. Bauen geht nur mit Xcode auf einem Mac.
 
 **Format und Protokoll:**
 - 16 kHz, 16 bit, 2 Kanäle PCM. Das sind rund 64 KB/s pro Raum, für jedes WLAN unkritisch. Keine verlustbehaftete Kompression, damit ASR nicht leidet.
@@ -119,6 +125,17 @@ Das ist der Teil, bei dem ich am meisten Vorbehalte habe.
 - **Zahlen und Zähne:** Whisper schreibt „sechsunddreißig", „36" oder „drei sechs" uneinheitlich. Eine Normalisierung nach der ASR wandelt Zahnangaben in FDI-Form um, behält aber den Originaltext für das Zitat.
 - **Ehrlich:** Wie gut Whisper starken Dialekt, Murmeln mit Mundschutz und den Patienten mit offenem Mund versteht, weiß niemand vorab. Das ist das Hauptziel des Mikrofon-Tests.
 
+### 3.5a Tiroler Dialekt: was hilft, in der Reihenfolge des Aufwands
+
+1. **Gutes Signal.** Ansteckmikro nah am Mund, richtiger Pegel, Rauschfilter getestet. Das bringt meist mehr als jedes Modell.
+2. **Whisper normalisiert von selbst.** Whisper schreibt Dialekt meist schon als ungefähres Hochdeutsch. Für uns ist das gut, weil wir keine Dialekt-Abschrift brauchen, sondern den Inhalt.
+3. **Kontext-Prompt mit Praxisvokabular** (siehe 3.5). Hilft vor allem bei Fachbegriffen, Materialien und Zahnnummern.
+4. **Die wichtigen Fakten kommen meist von der Ärztin / vom Arzt.** Zahn, Befund, Therapie und Aufklärung sagt fast immer die behandelnde Person, und die spricht im Fachteil erfahrungsgemäß deutlicher. Patient:innen-Dialekt betrifft vor allem den Anlass.
+5. **Rückfragen statt Raten** fangen den Rest ab, und wir messen, wie viele es pro Behandlung sind.
+6. **Nachtrainieren (LoRA-Fine-Tuning) von Whisper auf Tiroler Aufnahmen**, falls 1–5 nicht reichen. Das ist der wirksamste, aber teuerste Hebel: Es braucht Aufnahmen mit eigener Einwilligung zum Training, von Menschen korrigierte Abschriften (realistisch 10+ Stunden) und eine rechtliche Grundlage. Training geht lokal auf dem Mac mini mit MLX. Erst nach Phase 0 entscheiden.
+
+**Messgröße:** Wortfehlerrate auf 20–30 echten Tiroler Testausschnitten, plus getrennt die Trefferquote bei Zahnnummern und Therapiebegriffen, weil die für uns zählen.
+
 ### 3.6 Sprecherzuordnung
 
 Drei Stufen, von billig nach teuer:
@@ -127,7 +144,7 @@ Drei Stufen, von billig nach teuer:
 2. **Stimmprofil** der Ärztin / des Arztes (und der Assistenz, falls gewünscht): einmalig 1–2 Minuten einsprechen, daraus ein Sprecher-Embedding. Jeder Abschnitt wird damit verglichen. Warum: bestätigt Stufe 1 und erkennt Vertretungen.
 3. **Diarisierung (pyannote community-1 oder Sortformer)** nur, wenn Stufe 1 und 2 widersprechen oder eine dritte Stimme auftaucht. Warum nicht immer: kostet Rechenzeit und ist bei zwei sauberen Kanälen schlechter als der Kanal selbst.
 
-**Die Assistenz hat kein Mikrofon,** spricht aber mit. Sie landet meist leise auf dem Arzt-Kanal. Das muss Stufe 2/3 lösen, oder die Assistenz bekommt ein drittes Mikro (Frage F2).
+**Die Assistenz hat vorerst kein Mikrofon,** spricht aber wahrscheinlich mit. Sie landet meist leise auf dem Arzt-Kanal. Das muss Stufe 2/3 lösen, oder die Assistenz bekommt ein drittes Mikro (Frage F2).
 
 Stimmprofile sind biometrische Daten. Sie werden nur mit ausdrücklicher Einwilligung der betroffenen Mitarbeitenden gespeichert und sind jederzeit löschbar. Patient:innen bekommen **kein** Stimmprofil.
 
@@ -158,7 +175,7 @@ Der feste Teil ist mehrere tausend Token lang und ändert sich nur, wenn ein Ler
 
 Warum so: Ein Sprachmodell erfindet manchmal plausible Dinge. In einer Patientenakte ist das nicht akzeptabel. Die Zitatpflicht macht jede Aussage überprüfbar, und der Prüfcode ist im Gegensatz zum Modell vorhersagbar und testbar.
 
-**Live-Vorschau:** Während der Behandlung kann alle 1–2 Minuten ein Zwischenentwurf erzeugt werden. Das kostet GPU-Zeit, die anderen Räumen fehlt. Vorschlag: im Pilot aus, nur Endentwurf (Frage F6).
+**Live-Vorschau:** Während der Behandlung kann alle 1–2 Minuten ein Zwischenentwurf erzeugt werden. Das kostet GPU-Zeit, die anderen Räumen fehlt. Vorschlag: im Pilot aus, nur Endentwurf, den die Ärztin / der Arzt liest und freigibt (Frage F6).
 
 ### 3.8 Rückfragen
 
@@ -229,7 +246,7 @@ Warum kein Fine-Tuning: braucht viele Daten, Rechenzeit, eine eigene rechtliche 
 
 ### 3.14 Tagesplan und Patientenstammdaten
 
-Die Zentrale soll einen Kalender haben. **Ich empfehle, keinen zweiten Kalender und keine zweite Patientenkartei zu bauen**, sondern den Tagesplan aus der Ordinationssoftware zu lesen (Export, Schnittstelle oder notfalls Abtippen der Termine am Morgen). Warum: Zwei Kalender laufen nach wenigen Tagen auseinander, und Chairside würde dann doch zum führenden System mit allen Pflichten. Siehe Frage F11.
+Entschieden (Alex, 5.12.): Chairside liest den Tagesplan aus der Ordinationssoftware. Die Zentrale zeigt ihn an. **Ich empfehle weiterhin, keinen zweiten Kalender und keine zweite Patientenkartei zu bauen**, sondern den Tagesplan aus der Ordinationssoftware zu lesen (Export, Schnittstelle oder notfalls Abtippen der Termine am Morgen). Warum: Zwei Kalender laufen nach wenigen Tagen auseinander, und Chairside würde dann doch zum führenden System mit allen Pflichten. Siehe Frage F11.
 
 ---
 
@@ -273,7 +290,7 @@ audit(id, zeitpunkt, akteur, aktion, objekt_typ, objekt_id, details_json, hash_v
 
 ## 5. Schnittstellen (API)
 
-REST unter `/api/v1`, WebSockets unter `/ws`. OpenAPI wird automatisch erzeugt, damit die späteren nativen Apps dieselbe Schnittstelle nutzen.
+REST unter `/api/v1`, WebSockets unter `/ws`. OpenAPI wird automatisch erzeugt; daraus entsteht der Swift-Client für die iPad- und Mac-App.
 
 **Behandlungsraum (iPad)**
 - `GET  /raeume/{id}/tagesplan` – Termine heute
@@ -377,7 +394,7 @@ Alle Zahlen sind **Schätzungen, nicht gemessen**. Der erste Prototyp muss sie a
 ## 9. Was schwierig ist (ehrlich)
 
 1. **Dialekt und Lärm.** Der größte Unsicherheitsfaktor. Wenn Whisper bei echten Aufnahmen mehr als gelegentlich danebenliegt, bricht „null Nacharbeit" zusammen. Erst messen, dann weiterbauen.
-2. **Stereo vom iPad.** Siehe 3.3. Wahrscheinlich ist eine kleine native App nötig, früher als geplant.
+2. **Native Apps statt Web.** Löst das Stereo-Problem, heißt aber: Xcode, Apple-Developer-Konto, App-Verteilung per TestFlight, Hintergrundaufnahme auf dem iPad. Machbar, aber Arbeit, und gebaut werden kann nur auf einem Mac.
 3. **Übergabe an die Ordinationssoftware.** Ohne offizielle Schnittstelle bleibt es Kopieren oder ein zerbrechlicher Agent. Das ist eher eine Frage an den Hersteller als an uns.
 4. **„Null Nacharbeit" ist ein Ziel, kein Startzustand.** Realistisch ist am Anfang: lesen, ein, zwei Rückfragen antippen, freigeben. Die Rückfragen sind genau die Nacharbeit, die wir in Kauf nehmen, statt Fehler zu riskieren.
 5. **Regelsatz für Leistungen.** Fachlich aufwändig und nur mit der Praxis zusammen machbar. Ohne gute Regeln ist das Leistungsfeld wertlos.
@@ -389,10 +406,10 @@ Alle Zahlen sind **Schätzungen, nicht gemessen**. Der erste Prototyp muss sie a
 
 | Phase | Inhalt | Ergebnis |
 |---|---|---|
-| 0. Messen | Mikrofon-Test im echten Raum, 10–20 Probeaufnahmen mit Einwilligung oder gespielt; Whisper-Varianten vergleichen; Stereo vom iPad prüfen | Entscheidung: reicht die Erkennung? Welcher Aufnahmeweg? |
+| 0. Messen | Mikrofon-Test im echten Raum mit DJI Mic 2 (interne Aufnahme der Sender reicht), 20–30 Probeausschnitte mit Einwilligung oder gespielt; Whisper-Varianten auf Tiroler Dialekt vergleichen; DJI-Rauschfilter an/aus | Entscheidung: reicht die Erkennung? Welcher Aufnahmeweg? |
 | 1. Pipeline-Prototyp | Kommandozeile am Mac: Audiodatei rein, Transkript + Entwurf + Rückfragen raus | Qualität messbar, Prompt und Schema stabil |
 | 2. Server-Gerüst | FastAPI, SQLite, Jobs, Audit, Einwilligung, Auth, TLS | Lauffähiger Dienst ohne UI |
-| 3. Aufnahme live | iPad-Aufnahme (nativ oder Web), Puffer, abschnittsweise ASR | Echte Behandlung erzeugt Live-Transkript |
+| 3. Aufnahme live | Native iPad-App (SwiftUI) mit Aufnahme, Puffer, abschnittsweise ASR | Echte Behandlung erzeugt Live-Transkript |
 | 4. Freigabe | Rückfragen, Freigabe, Kopieren in die Ordinationssoftware | Erster vollständiger Durchlauf im Pilot |
 | 5. Regeln und Leistungen | Regel-Engine, erster Regelsatz mit der Praxis | Leistungsvorschläge |
 | 6. Lernen | Vokabular, Stilbeispiele, Regelvorschläge mit Freigabe | Qualität steigt messbar |
@@ -405,28 +422,28 @@ Phase 0 und 1 entscheiden, ob sich der Rest lohnt. Ich würde vorher nichts von 
 ## 11. Offene Fragen
 
 **Praxis und Ablauf**
-- **F1** Wie viele Behandlungsräume, und wie viele davon sind gleichzeitig belegt? Wie viele Ärzt:innen?
-- **F2** Spricht eine Assistenz regelmäßig mit, und soll sie im Transkript vorkommen? Bekommt sie ein eigenes Mikro?
-- **F3** Wo steht der Funkempfänger: am iPad im Raum, oder soll er per Kabel woanders hin? Wie gut ist das WLAN in den Räumen?
+- ~~F1~~ 2–3 Räume. Offen: Wie viele Ärzt:innen?
+- ~~F2~~ Assistenz redet mit, vorerst ohne Mikro. Offen: Soll sie im Transkript als eigene Sprecherin vorkommen?
+- ~~F3~~ DJI Mic 2, Empfänger am iPad. Offen: Wie gut ist das WLAN in den Räumen?
 - **F4** Wie lang ist eine typische Behandlung, und wie viele gibt es am Tag?
 - **F5** Wer holt die Aufnahme-Einwilligung ein (Rezeption beim Erstkontakt, Assistenz im Raum)? Einmalig oder pro Besuch?
-- **F6** Reicht ein Entwurf nach dem Ende, oder soll während der Behandlung eine Live-Vorschau mitlaufen?
+- ~~F6~~ Die Ärztin / der Arzt liest und gibt frei; Endentwurf reicht vorerst. (Ursprünglich: Reicht ein Entwurf nach dem Ende, oder soll während der Behandlung eine Live-Vorschau mitlaufen?)
 - **F7** Wer gibt frei: nur die behandelnde Ärztin / der behandelnde Arzt, oder auch eine Vertretung?
 
 **Sprache**
-- **F8** Wie stark ist der Dialekt im Gespräch, bei der Ärztin / dem Arzt und bei den Patient:innen? Gibt es oft andere Sprachen (z. B. Englisch, BKS, Türkisch)?
+- ~~F8~~ Tirol, starker Dialekt; sonst nur Englisch. (Ursprünglich: Wie stark ist der Dialekt im Gespräch, bei der Ärztin / dem Arzt und bei den Patient:innen? Gibt es oft andere Sprachen (z. B. Englisch, BKS, Türkisch)?)
 - **F9** Diktiert die Ärztin / der Arzt Befunde schon heute (z. B. „sechsunddreißig MO Karies") oder ergibt sich alles aus dem Gespräch?
 
 **Bestehende Software**
-- **F10** Welche Ordinationssoftware läuft in der Praxis, welche Version, auf welchem Rechner? Gibt es dort eine Import-Schnittstelle oder einen Ansprechpartner beim Hersteller?
-- **F11** Soll Chairside den Tagesplan aus dieser Software lesen, oder wirklich einen eigenen Kalender führen?
+- **F10** (noch offen) Welche Ordinationssoftware läuft in der Praxis, welche Version, auf welchem Rechner? Gibt es dort eine Import-Schnittstelle oder einen Ansprechpartner beim Hersteller?
+- ~~F11~~ Chairside liest den Tagesplan aus der Ordinationssoftware.
 - **F12** Wer erstellt mit uns den ersten Regelsatz für Leistungen, und für welche Behandlungen zuerst (Vorschlag: die zehn häufigsten)?
 - **F13** Kassenpatient:innen, Privatpatient:innen oder beides im Pilot?
 
 **Technik**
 - **F14** Ist der Mac mini schon da, und darf er ausschließlich für Chairside laufen?
 - **F15** Gibt es jemanden in der Praxis oder einen IT-Dienstleister, der Netzwerk, Zertifikate auf den iPads und Sicherungen betreuen kann?
-- **F16** Einverstanden, dass die Aufnahme auf dem iPad als kleine native App kommt, auch wenn der Rest zuerst Web ist?
+- ~~F16~~ Alles nativ (iPad und Mac).
 - **F17** Wer programmiert: du allein, mit mir, oder mit weiteren Leuten? Davon hängt ab, wie viel Struktur und Tests am Anfang sinnvoll sind.
 
 **Recht**
