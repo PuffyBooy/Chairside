@@ -1,0 +1,8 @@
+# Claude Code: persönliche Einstellungen
+.claude/settings.local.json
+
+# Impeccable: lokale Zustimmung/Overrides und Laufzeitdaten
+.impeccable/config.local.json
+
+# macOS
+.DS_Store
