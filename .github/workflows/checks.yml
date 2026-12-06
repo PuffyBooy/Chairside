@@ -1,0 +1,36 @@
+name: checks
+
+# Dieselben Commit-Checks wie lokal (.pre-commit-config.yaml), auf den geänderten Dateien.
+# Fängt auch Commits, die lokal mit --no-verify an den Prüfungen vorbei gemacht wurden.
+on:
+  pull_request:
+  push:
+    branches: [main, test]
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pre-commit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync --frozen --project server
+      - name: Bereich bestimmen
+        id: bereich
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            echo "von=origin/${{ github.base_ref }}" >> "$GITHUB_OUTPUT"
+          elif [ "${{ github.event.before }}" != "0000000000000000000000000000000000000000" ]; then
+            echo "von=${{ github.event.before }}" >> "$GITHUB_OUTPUT"
+          else
+            echo "von=HEAD~1" >> "$GITHUB_OUTPUT"
+          fi
+      - name: pre-commit
+        run: |
+          uv run --project server pre-commit run --show-diff-on-failure --color always \
+            --from-ref "${{ steps.bereich.outputs.von }}" --to-ref HEAD

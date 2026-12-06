@@ -29,7 +29,7 @@ voxtral = ["transformers>=4.56", "torch>=2.4", "mistral-common[audio]>=1.8", "ac
 chairside = "chairside.cli:main"
 
 [dependency-groups]
-dev = ["pytest>=8", "hypothesis>=6.100", "ruff>=0.6", "mypy>=1.11", "types-PyYAML", "types-jsonschema"]
+dev = ["pre-commit>=4.0", "pytest>=8", "hypothesis>=6.100", "ruff>=0.6", "mypy>=1.11", "types-PyYAML", "types-jsonschema"]
 
 [build-system]
 requires = ["hatchling"]
