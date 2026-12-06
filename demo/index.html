@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="de-AT">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Chairside – klickbare Vorschau</title>
+  <meta name="description" content="Klickbare Vorschau von Chairside, einer lokalen Dokumentationshilfe für Zahnarztpraxen. Alle Daten sind erfunden. Kein Medizinprodukt.">
+  <meta name="robots" content="noindex">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="leiste">
+    <div class="leiste-marke">
+      <span class="leiste-logo" aria-hidden="true">C</span>
+      <span class="leiste-name">Chairside</span>
+      <span class="leiste-pille">Vorschau</span>
+    </div>
+    <p class="leiste-hinweis"><strong>Nur eine Vorschau.</strong> Alle Namen und Daten sind erfunden. Es wird nichts aufgenommen und nichts gespeichert. Kein Medizinprodukt.</p>
+    <p class="handy-hinweis">Am Handy wird alles sehr klein. Besser am Computer oder Tablet ansehen.</p>
+    <div class="leiste-aktionen">
+      <div class="umschalter" role="tablist" aria-label="Gerät wählen">
+        <button role="tab" data-aktion="geraet" data-wert="ipad" id="tab-ipad">iPad · Behandlungsraum</button>
+        <button role="tab" data-aktion="geraet" data-wert="mac" id="tab-mac">Mac · Zentrale</button>
+      </div>
+      <button class="leiste-knopf" data-aktion="neustart">Neu starten</button>
+      <button class="leiste-knopf" data-aktion="ueber">Über die Demo</button>
+    </div>
+  </header>
+
+  <main class="buehne" id="buehne">
+    <div class="geraet" id="geraet"></div>
+  </main>
+
+  <footer class="tipp" id="tipp" aria-live="polite"></footer>
+
+  <div class="dialog-hinter" id="dialog" hidden></div>
+  <div class="meldung" id="meldung" role="status" hidden></div>
+
+  <noscript><p class="ohne-js">Für die Vorschau wird JavaScript benötigt.</p></noscript>
+  <script src="app.js"></script>
+</body>
+</html>
