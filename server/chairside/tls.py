@@ -71,7 +71,11 @@ def erzeuge(ordner: Path, namen: list[str], jahre_ca: int = 10, tage_server: int
     )  # fmt: skip
     _schreibe_geheim(ordner / "server.key", key.private_bytes(serialization.Encoding.PEM,
                      serialization.PrivateFormat.PKCS8, serialization.NoEncryption()))  # fmt: skip
-    (ordner / "server.pem").write_bytes(cert.public_bytes(serialization.Encoding.PEM))
+    # Kette: Server-Zertifikat + CA. Die Apps finden die CA darin über den gepinnten Fingerabdruck
+    # und nehmen sie als einzigen Vertrauensanker (apps/ChairsideKit, Pinning.swift).
+    (ordner / "server.pem").write_bytes(
+        cert.public_bytes(serialization.Encoding.PEM) + ca.public_bytes(serialization.Encoding.PEM)
+    )
     return {"ca": ca_p, "zertifikat": ordner / "server.pem", "schluessel": ordner / "server.key"}
 
 

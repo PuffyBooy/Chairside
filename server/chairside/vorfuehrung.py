@@ -49,6 +49,7 @@ def fuehre_durch(
     wav: Path | None = None,
     ws_fabrik: Callable[[str], AbstractContextManager[Any]] | None = None,
     asr_schritt: Callable[[], Any] | None = None,
+    offen_lassen: bool = False,
 ) -> dict[str, Any]:
     uhr = uhr or Uhr()
     sag("1. Admin koppelt den Mac in der Zentrale und meldet sich mit PIN an")
@@ -119,6 +120,12 @@ def fuehre_durch(
             f"   Rückfrage {r['typ']} ({r['regel']}): {r['frage']}"
             + (f"  Knöpfe: {r['knoepfe']}" if r["knoepfe"] else "")
         )
+
+    if offen_lassen:
+        sag("   Eintrag bleibt offen: Rückfragen und Freigabe jetzt in der Mac-App (als DR-A)")
+        mac.abmelden()
+        ipad.abmelden()
+        return {"behandlung_id": bid, "status": status}
 
     sag("7. Ärztin beantwortet die Rückfragen")
     for r in rf:

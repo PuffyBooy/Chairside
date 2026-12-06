@@ -1,0 +1,249 @@
+import ChairsideKern
+import ChairsideUI
+import SwiftUI
+
+/// Bereiche der Seitenleiste (DESIGN.md, Layout Mac).
+enum Bereich: String, CaseIterable, Identifiable {
+    case uebersicht, kalender, patienten, freigaben
+    case eintraege, leistungen, lernen
+    case raeume, einstellungen
+
+    var id: String { rawValue }
+
+    var titel: String {
+        switch self {
+        case .uebersicht: return "Übersicht"
+        case .kalender: return "Kalender"
+        case .patienten: return "Patient:innen"
+        case .freigaben: return "Freigaben"
+        case .eintraege: return "Einträge"
+        case .leistungen: return "Leistungen"
+        case .lernen: return "Lernen"
+        case .raeume: return "Räume & Mikros"
+        case .einstellungen: return "Einstellungen"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .uebersicht: return "house"
+        case .kalender: return "calendar"
+        case .patienten: return "person.2"
+        case .freigaben: return "checkmark.seal"
+        case .eintraege: return "doc.text"
+        case .leistungen: return "list.bullet.rectangle"
+        case .lernen: return "book.closed"
+        case .raeume: return "mic"
+        case .einstellungen: return "gearshape"
+        }
+    }
+
+    struct Gruppe: Identifiable {
+        let titel: String
+        let bereiche: [Bereich]
+        var id: String { titel }
+    }
+
+    static let gruppen = [
+        Gruppe(titel: "Praxisalltag", bereiche: [.uebersicht, .kalender, .patienten, .freigaben]),
+        Gruppe(titel: "Dokumentation", bereiche: [.eintraege, .leistungen, .lernen]),
+        Gruppe(titel: "System", bereiche: [.raeume, .einstellungen]),
+    ]
+}
+
+/// Seitenleiste links, Inhaltsfläche rechts (weiß, 14 pt Radius, auf Grau).
+struct MacRahmen: View {
+    @Environment(AppZustand.self) private var zustand
+    @State private var bereich: Bereich = .freigaben
+    @State private var freigaben: FreigabenModell?
+
+    var body: some View {
+        HStack(spacing: 0) {
+            Seitenleiste(bereich: $bereich, offeneFreigaben: freigaben?.zaehler.offen ?? 0)
+                .frame(width: 252)
+            inhalt
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                .background(RoundedRectangle(cornerRadius: Radius.inhalt).fill(Farbe.flaeche))
+                .overlay(RoundedRectangle(cornerRadius: Radius.inhalt).strokeBorder(Farbe.linie))
+                .padding(.vertical, 12)
+                .padding(.trailing, 12)
+        }
+        .task {
+            // Liste alle 5 s auffrischen, solange jemand angemeldet ist (Zähler in der Seitenleiste).
+            // Später ersetzt durch Ereignisse über /ws/ereignisse.
+            guard let api = zustand.api, let ich = zustand.ich else { return }
+            let modell = FreigabenModell(api: api, ich: ich)
+            freigaben = modell
+            while !Task.isCancelled {
+                await modell.laden()
+                try? await Task.sleep(for: .seconds(5))
+            }
+        }
+    }
+
+    @ViewBuilder private var inhalt: some View {
+        switch bereich {
+        case .freigaben:
+            if let freigaben { FreigabenAnsicht(modell: freigaben) } else { ProgressView() }
+        case .einstellungen:
+            EinstellungenAnsicht()
+        default:
+            Platzhalter(bereich: bereich)
+        }
+    }
+}
+
+private struct Seitenleiste: View {
+    @Binding var bereich: Bereich
+    let offeneFreigaben: Int
+    @Environment(AppZustand.self) private var zustand
+    @Environment(\.praxis) private var praxis
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            // Praxis (später: Umschalter, wenn ein Server mehrere Ordinationen führt)
+            HStack(spacing: 10) {
+                PraxisLogo(groesse: 32)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(praxis.name).font(.callout.weight(.semibold)).lineLimit(2)
+                    if !praxis.ort.isEmpty {
+                        Text(praxis.ort).font(.caption).foregroundStyle(Farbe.textGedaempft)
+                    }
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(12)
+            .background(RoundedRectangle(cornerRadius: Radius.karte).fill(Farbe.flaeche))
+            .overlay(RoundedRectangle(cornerRadius: Radius.karte).strokeBorder(Farbe.linie))
+            .padding(.top, 36)
+            .padding(.bottom, 20)
+
+            ScrollView {
+                VStack(alignment: .leading, spacing: 2) {
+                    ForEach(Bereich.gruppen) { gruppe in
+                        Text(gruppe.titel.uppercased())
+                            .font(.system(size: 11.5, weight: .semibold))
+                            .tracking(0.6)
+                            .foregroundStyle(Farbe.textBlass)
+                            .padding(.horizontal, 10)
+                            .padding(.top, 14)
+                            .padding(.bottom, 6)
+                        ForEach(gruppe.bereiche) { b in eintrag(b) }
+                    }
+                }
+            }
+
+            Spacer(minLength: 0)
+            Divider()
+            angemeldet
+                .padding(.vertical, 12)
+        }
+        .padding(.horizontal, 14)
+    }
+
+    private func eintrag(_ b: Bereich) -> some View {
+        let aktiv = bereich == b
+        return Button {
+            bereich = b
+        } label: {
+            HStack(spacing: 10) {
+                Image(systemName: b.symbol)
+                    .frame(width: 20)
+                    .foregroundStyle(aktiv ? praxis.farben.basis : Farbe.textGedaempft)
+                Text(b.titel)
+                    .font(.body.weight(aktiv ? .semibold : .regular))
+                Spacer()
+                if b == .freigaben, offeneFreigaben > 0 {
+                    Text("\(offeneFreigaben)")
+                        .font(.caption.weight(.semibold))
+                        .monospacedDigit()
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 2)
+                        .background(Capsule().fill(praxis.farben.basis))
+                }
+            }
+            .padding(.horizontal, 10)
+            .frame(height: 36)
+            .background(RoundedRectangle(cornerRadius: Radius.steuerelement)
+                .fill(aktiv ? Farbe.flaeche : .clear)
+                .shadow(color: .black.opacity(aktiv ? 0.05 : 0), radius: 2, y: 1))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(aktiv ? .isSelected : [])
+    }
+
+    @ViewBuilder private var angemeldet: some View {
+        if let ich = zustand.ich {
+            Menu {
+                Button("Abmelden") { Task { await zustand.abmelden() } }
+            } label: {
+                HStack(spacing: 10) {
+                    Avatar(ich.anzeigename, groesse: 34)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(ich.anzeigename).font(.callout.weight(.semibold))
+                        Text(ich.rollenText).font(.caption).foregroundStyle(Farbe.textGedaempft)
+                    }
+                    Spacer()
+                    Image(systemName: "chevron.up.chevron.down").font(.caption).foregroundStyle(Farbe.textBlass)
+                }
+                .contentShape(Rectangle())
+            }
+            .menuStyle(.borderlessButton)
+            .menuIndicator(.hidden)
+        }
+    }
+}
+
+/// Kopf einer Seite: Brotkrumen, Titel mit Symbolkachel, Untertitel.
+struct Seitenkopf<Aktionen: View>: View {
+    let bereich: Bereich
+    let untertitel: String
+    var zusatz: String?
+    @ViewBuilder var aktionen: Aktionen
+    @Environment(\.praxis) private var praxis
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            HStack(spacing: 8) {
+                Image(systemName: "house").foregroundStyle(Farbe.textGedaempft)
+                Text("/").foregroundStyle(Farbe.textBlass)
+                Text(bereich.titel).foregroundStyle(zusatz == nil ? praxis.farben.basis : Farbe.textGedaempft)
+                if let zusatz {
+                    Text("/").foregroundStyle(Farbe.textBlass)
+                    Text(zusatz).foregroundStyle(praxis.farben.basis)
+                }
+                Spacer()
+                aktionen
+            }
+            .font(.callout)
+
+            HStack(spacing: 14) {
+                Image(systemName: bereich.symbol)
+                    .font(.system(size: 20, weight: .medium))
+                    .foregroundStyle(.white)
+                    .frame(width: 46, height: 46)
+                    .background(RoundedRectangle(cornerRadius: 10).fill(praxis.farben.basis))
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(bereich.titel).font(.system(size: 24, weight: .semibold))
+                    Text(untertitel).foregroundStyle(Farbe.textGedaempft)
+                }
+            }
+        }
+    }
+}
+
+private struct Platzhalter: View {
+    let bereich: Bereich
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 24) {
+            Seitenkopf(bereich: bereich, untertitel: "Kommt in einer der nächsten Etappen.") { EmptyView() }
+            ContentUnavailableView(bereich.titel, systemImage: bereich.symbol,
+                                   description: Text("Dieser Bereich ist noch nicht gebaut."))
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+        .padding(28)
+    }
+}
