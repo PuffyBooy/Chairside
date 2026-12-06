@@ -24,3 +24,17 @@ dominanz_db = 6.0
 [pruefung]
 zitat_min_aehnlichkeit = 90.0
 belegdeckung_min = 0.6
+
+[server]
+# Phase 2: Zentralserver. Datenordner mit DB, Hauptschlüssel, Audio, Zertifikaten. Nie ins Repo,
+# nicht in iCloud-Ordnern, FileVault an.
+daten_ordner = "../daten/server"
+port = 8443
+praxis_name = "Praxis Platzhalter"
+# Sitzung läuft ab nach so vielen Minuten ohne Aktivität (Plan 8.3/8.4)
+sitzung_ipad_min = 15
+sitzung_mac_min = 60
+# Löschfristen in Tagen (Vorschlag, Anwalt prüfen; Plan 9.4)
+frist_inhalte_tage = 30
+frist_abbruch_tage = 7
+frist_audio_tage = 7

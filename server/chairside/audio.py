@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from pathlib import Path
+from typing import BinaryIO
 
 import numpy as np
 import numpy.typing as npt
@@ -28,12 +29,12 @@ class Audio:
         return np.ascontiguousarray(self.kanaele[:, i])
 
 
-def lade_audio(pfad: Path, hochpass_hz: float = 80.0) -> Audio:
+def lade_audio(pfad: Path | BinaryIO, hochpass_hz: float = 80.0) -> Audio:
     """Lädt eine Datei (WAV, FLAC, AIFF …), macht daraus 2 Kanäle mit 16 kHz und filtert Brummen weg.
 
     Mono-Dateien werden auf beide Kanäle gelegt (dann gibt es keine Kanaltrennung; Hinweis im Bericht).
     """
-    daten, rate = sf.read(str(pfad), dtype="float32", always_2d=True)
+    daten, rate = sf.read(str(pfad) if isinstance(pfad, Path) else pfad, dtype="float32", always_2d=True)
     if daten.shape[1] == 1:
         daten = np.repeat(daten, 2, axis=1)
     elif daten.shape[1] > 2:

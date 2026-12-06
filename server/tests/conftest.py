@@ -30,3 +30,7 @@ def mache_transkript(zeilen: list[tuple[str, str]], **extra: object) -> Transkri
         normalisiere_abschnitt(a)
         abschnitte.append(a)
     return Transkript(abschnitte, dauer_s=len(zeilen) * 5.0)
+
+
+# Server-Fixtures (Phase 2)
+from tests.server_hilfen import praxis  # noqa: E402, F401

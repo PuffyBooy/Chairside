@@ -4,11 +4,11 @@
 
 ## Platform
 
-web
+ios
 
 ## Stack
 
-Offen. Noch nicht entschieden, ob die Oberflächen als Web-App (iPad-Browser und Mac) oder nativ gebaut werden. Vor dem ersten Bau mit Alex klären und hier eintragen. Die Plattform oben ist vorläufig.
+Native Apple-Apps in SwiftUI: iPadOS im Behandlungsraum, macOS für Zentrale und Raum-Mac. Lokaler Zentralserver in der Praxis (`server/`), die Apps sprechen ihn per API an. Design: siehe DESIGN.md (Mac „Klar“, iPad „Apple-Standard“).
 
 ## Users
 
@@ -41,7 +41,7 @@ Alles läuft lokal in der Praxis (Mac mini im LAN), keine Cloud. Das System frag
 
 ## Brand Commitments
 
-Name: Chairside. Ton: sachlich, ruhig, wie klassische Praxissoftware. Kein „KI-Look“. Sprache der Oberfläche: Deutsch (Österreich).
+Name: Chairside. Ton: sachlich, ruhig, übersichtlich, nicht verspielt. Kein „KI-Look“. Aussehen pro Ordination anpassbar (Logo, Name, Akzentfarbe), Statusfarben fest. Sprache der Oberfläche: Deutsch (Österreich).
 
 ## Evidence on Hand
 

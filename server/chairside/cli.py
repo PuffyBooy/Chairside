@@ -162,7 +162,9 @@ def _einrichtung(args: argparse.Namespace) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
-    p = argparse.ArgumentParser(prog="chairside", description="Chairside Phase 1 (M0/M1), alles lokal.")
+    p = argparse.ArgumentParser(
+        prog="chairside", description="Chairside: Pipeline (M0/M1) und Server (M2), alles lokal."
+    )
     p.add_argument(
         "--config", type=Path, default=None, help="TOML-Datei (Standard: ./chairside.toml, falls vorhanden)"
     )
@@ -216,13 +218,17 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("--ordner", type=Path)
     s.set_defaults(f=_regeln)
 
+    from chairside.server import baue_parser
+
+    baue_parser(sub)
+
     args = p.parse_args(argv)
     logging.basicConfig(
         level=logging.INFO if args.ausfuehrlich else logging.WARNING, format="%(levelname)s %(message)s"
     )
     try:
         rc: int = args.f(args)
-    except (RuntimeError, FileNotFoundError, ValueError) as exc:
+    except (RuntimeError, FileNotFoundError, ValueError, httpx.HTTPError) as exc:
         print(f"Fehler: {exc}", file=sys.stderr)
         return 2
     return rc

@@ -1,0 +1,77 @@
+# Xcode-Projekt für die Chairside-Apps, erzeugt mit XcodeGen (https://github.com/yonaskolb/XcodeGen).
+# Nicht von Hand in Xcode ändern: `bash apps/oeffnen.sh` erzeugt das Projekt neu und öffnet es.
+name: Chairside
+options:
+  bundleIdPrefix: at.chairside
+  deploymentTarget:
+    iOS: "17.0"
+    macOS: "14.0"
+  createIntermediateGroups: true
+  developmentLanguage: de
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    # Eigenes Team in Xcode unter „Signing & Capabilities“ wählen (oder hier eintragen).
+    DEVELOPMENT_TEAM: ""
+    CODE_SIGN_STYLE: Automatic
+packages:
+  ChairsideKit:
+    path: ChairsideKit
+targets:
+  ChairsideMac:
+    type: application
+    platform: macOS
+    sources: [Mac]
+    dependencies:
+      - package: ChairsideKit
+        product: ChairsideKern
+      - package: ChairsideKit
+        product: ChairsideUI
+    info:
+      path: Mac/Info.plist
+      properties:
+        CFBundleDisplayName: Chairside
+        LSApplicationCategoryType: public.app-category.medical
+        NSHumanReadableCopyright: ""
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+    settings:
+      base:
+        PRODUCT_NAME: Chairside
+        PRODUCT_BUNDLE_IDENTIFIER: at.chairside.mac
+        # Ohne Team: lokal signieren („Sign to Run Locally“)
+        CODE_SIGN_IDENTITY: "-"
+        ENABLE_HARDENED_RUNTIME: YES
+    scheme: {}
+  ChairsideiPad:
+    type: application
+    platform: iOS
+    sources: [iPad]
+    dependencies:
+      - package: ChairsideKit
+        product: ChairsideKern
+      - package: ChairsideKit
+        product: ChairsideUI
+    info:
+      path: iPad/Info.plist
+      properties:
+        CFBundleDisplayName: Chairside
+        UILaunchScreen: {}
+        UIRequiresFullScreen: true
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        NSLocalNetworkUsageDescription: Chairside verbindet sich mit dem Zentralserver der Praxis im lokalen Netz.
+        NSMicrophoneUsageDescription: Chairside nimmt das Behandlungsgespräch auf, wenn du die Aufnahme startest.
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+    settings:
+      base:
+        PRODUCT_NAME: Chairside
+        PRODUCT_BUNDLE_IDENTIFIER: at.chairside.ipad
+        TARGETED_DEVICE_FAMILY: "2"
+    scheme: {}
