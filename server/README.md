@@ -1,8 +1,8 @@
-# Chairside Server (Phase 1 und 2)
+# Chairside Server (Phase 1, 2 und Live-Aufnahme)
 
-Python-Paket `chairside`: Spracherkennung messen (M0), Pipeline-Prototyp (M1) und Zentralserver mit Datenbank, Login und API (M2), alles lokal.
+Python-Paket `chairside`: Spracherkennung messen (M0), Pipeline-Prototyp (M1) und Zentralserver mit Datenbank, Login und API (M2) und Live-Aufnahme mit Transkription während der Behandlung, alles lokal.
 
-**Start:** [docs/phase1-start.md](../docs/phase1-start.md), [docs/phase2-start.md](../docs/phase2-start.md) · Plan: [docs/backend-plan.md](../docs/backend-plan.md)
+**Start:** [docs/phase1-start.md](../docs/phase1-start.md), [docs/phase2-start.md](../docs/phase2-start.md), [docs/live-aufnahme.md](../docs/live-aufnahme.md) · Plan: [docs/backend-plan.md](../docs/backend-plan.md)
 
 ```
 chairside/
@@ -30,6 +30,8 @@ chairside/
 ├─ worker.py                     Jobs abarbeiten (eingebaut oder eigener Prozess)
 ├─ api.py                        FastAPI-Endpunkte (Plan 5), Vertrag: ../schemas/openapi.json
 ├─ tls.py, logfilter.py          Praxis-CA und Zertifikat; Logs nur mit erlaubten Feldern
+├─ live.py                       Live-Aufnahme: Blockformat, Annehmen, Lücken, Stopp, Unterbrechung
+├─ asr_live.py                   Transkription während der Aufnahme (eingebaut oder `chairside server asr`)
 ├─ geraetesim.py, vorfuehrung.py simuliertes iPad/Mac und ganzer Durchlauf
 └─ server.py                     `uv run chairside server …`
 ```

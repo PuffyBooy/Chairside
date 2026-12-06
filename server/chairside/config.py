@@ -117,6 +117,16 @@ class ServerEinstellungen:
     frist_inhalte_tage: int = 30
     frist_abbruch_tage: int = 7
     frist_audio_tage: int = 7
+    # Live-Aufnahme (Plan 5.3, 11)
+    ack_intervall_s: float = 2.0
+    pegel_intervall_s: float = 1.0
+    unterbrochen_nach_s: int = 60
+    auto_stopp_nach_min: int = 45
+    max_aufnahme_min: int = 180  # Schutz gegen vergessene Aufnahmen (> 8 h Puffer am iPad)
+    # Live-Transkription: ein Abschnitt gilt als abgeschlossen, wenn er so weit vor dem Ende liegt
+    asr_rand_s: float = 1.5
+    asr_takt_s: float = 1.0
+    asr_eingebaut: bool = True  # asr-Prozess als Thread im API-Prozess (Entwicklung)
     # Worker im selben Prozess wie die API (Entwicklung). Auf dem Server eigener Prozess (Plan 2.1).
     worker_eingebaut: bool = True
     worker_takt_s: float = 1.0

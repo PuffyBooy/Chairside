@@ -2085,6 +2085,216 @@
         }
       }
     },
+    "/api/v1/behandlungen/{bid}/stopp": {
+      "post": {
+        "tags": [
+          "Aufnahme"
+        ],
+        "summary": "Stopp",
+        "description": "Aufnahme beenden, falls die WebSocket-Verbindung weg ist. Fehlende Blöcke zählen als Stille.",
+        "operationId": "stopp_api_v1_behandlungen__bid__stopp_post",
+        "parameters": [
+          {
+            "name": "bid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Bid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Stopp Api V1 Behandlungen  Bid  Stopp Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/behandlungen/{bid}/kanaele": {
+      "put": {
+        "tags": [
+          "Aufnahme"
+        ],
+        "summary": "Kanaele",
+        "operationId": "kanaele_api_v1_behandlungen__bid__kanaele_put",
+        "parameters": [
+          {
+            "name": "bid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Bid"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/KanalAnfrage"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Kanaele Api V1 Behandlungen  Bid  Kanaele Put"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/behandlungen/{bid}/abschnitte/{aid}/audio": {
+      "get": {
+        "tags": [
+          "Behandlung"
+        ],
+        "summary": "Abschnitt Audio",
+        "operationId": "abschnitt_audio_api_v1_behandlungen__bid__abschnitte__aid__audio_get",
+        "parameters": [
+          {
+            "name": "bid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Bid"
+            }
+          },
+          {
+            "name": "aid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Aid"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "audio/wav": {}
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/behandlungen/{bid}/abbrechen": {
       "post": {
         "tags": [
@@ -3148,6 +3358,24 @@
         },
         "type": "object",
         "title": "HTTPValidationError"
+      },
+      "KanalAnfrage": {
+        "properties": {
+          "L": {
+            "type": "string",
+            "title": "L"
+          },
+          "R": {
+            "type": "string",
+            "title": "R"
+          }
+        },
+        "type": "object",
+        "required": [
+          "L",
+          "R"
+        ],
+        "title": "KanalAnfrage"
       },
       "KoppelnAnfrage": {
         "properties": {

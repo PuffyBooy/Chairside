@@ -62,7 +62,7 @@ def test_audio_weg_mit_wav(praxis: Praxis) -> None:
     bid = praxis.ipad.post("/behandlungen", {"termin_id": praxis.termin(praxis.patient())})["id"]
     praxis.lade_hoch(bid, wav, art="wav")
     assert b"RIFF" not in praxis.k.audio_pfad(bid).read_bytes()  # verschlüsselt
-    praxis.worker.bis_leer()
+    praxis.verarbeite()
     assert praxis.mac.get(f"/behandlungen/{bid}")["status"] == "bereit"
     t = praxis.mac.get(f"/behandlungen/{bid}/transkript")
     assert [a["sprecher"] for a in t["abschnitte"] if not a["verworfen_grund"]] == ["arzt", "patient", "arzt"]

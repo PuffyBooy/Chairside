@@ -29,10 +29,10 @@ from fastapi import (
     WebSocket,
     WebSocketDisconnect,
 )
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, Field
 
-from chairside import __version__, audit, auth, behandlung, stammdaten
+from chairside import __version__, audit, auth, behandlung, live, stammdaten
 from chairside.auth import Sitzung
 from chairside.db import Transaktion
 from chairside.fehler import Problem, nicht_gefunden, rolle_fehlt
@@ -141,6 +141,11 @@ class LeistungAnfrage(BaseModel):
 class AntwortAnfrage(BaseModel):
     art: str = Field(description="vorschlag | freitext | nicht_dokumentieren | bestaetigt")
     wert: str | None = None
+
+
+class KanalAnfrage(BaseModel):
+    L: str
+    R: str
 
 
 class FreigabeAnfrage(BaseModel):
@@ -403,6 +408,7 @@ def erzeuge_app(k: Kern, ca_fingerabdruck: str | None = None, server_adresse: st
 
     @app.get(PREFIX + "/system/status", tags=["Admin"])
     def system_status(kk: K, s: S) -> dict[str, Any]:
+        from chairside.asr_live import rueckstau_s
         from chairside.tls import zertifikat_ablauf
 
         kurz = {"version": __version__, "zeit": kk.uhr.iso()}
@@ -423,6 +429,7 @@ def erzeuge_app(k: Kern, ca_fingerabdruck: str | None = None, server_adresse: st
             "audit_letzter_hash": audit.letzter_hash(kk.conn),
             "ueberfaellige_loeschungen": len(ueberfaellig),
             "modelle": {"llm": kk.e.llm.modell, "asr": kk.e.asr.modell},
+            "asr_rueckstau_s": rueckstau_s(kk),
             "behandlungen": {
                 r["status"]: r["n"]
                 for r in kk.conn.execute("SELECT status, COUNT(*) AS n FROM behandlung GROUP BY status")
@@ -497,6 +504,22 @@ def erzeuge_app(k: Kern, ca_fingerabdruck: str | None = None, server_adresse: st
         """Phase 2: fertige Aufnahme (WAV) oder Transkript (JSON) hochladen. Live per WebSocket ab M3."""
         return behandlung.aufnahme_hochladen(kk, s, bid, art, datei.file.read())
 
+    @app.post(PREFIX + "/behandlungen/{bid}/stopp", tags=["Aufnahme"])
+    def stopp(bid: str, kk: K, s: S, key: IK = None) -> dict[str, Any]:
+        """Aufnahme beenden, falls die WebSocket-Verbindung weg ist. Fehlende Blöcke zählen als Stille."""
+        return idempotent(kk, s, key, f"stopp:{bid}", lambda: behandlung.stopp(kk, s, bid),
+                          lambda: behandlung.status(kk, s, bid))  # fmt: skip
+
+    @app.put(PREFIX + "/behandlungen/{bid}/kanaele", tags=["Aufnahme"])
+    def kanaele(bid: str, a: KanalAnfrage, kk: K, s: S) -> dict[str, Any]:
+        return behandlung.kanaele_setzen(kk, s, bid, {"L": a.L, "R": a.R})
+
+    @app.get(PREFIX + "/behandlungen/{bid}/abschnitte/{aid}/audio", tags=["Behandlung"],
+             response_class=Response, responses={200: {"content": {"audio/wav": {}}}})  # fmt: skip
+    def abschnitt_audio(bid: str, aid: str, kk: K, s: S) -> Response:
+        return Response(behandlung.abschnitt_audio(kk, s, bid, aid), media_type="audio/wav",
+                        headers={"Cache-Control": "no-store"})  # fmt: skip
+
     @app.post(PREFIX + "/behandlungen/{bid}/abbrechen", tags=["Behandlung"])
     def abbrechen(bid: str, a: GrundAnfrage, kk: K, s: S) -> dict[str, Any]:
         return behandlung.abbrechen(kk, s, bid, a.grund)
@@ -563,6 +586,108 @@ def erzeuge_app(k: Kern, ca_fingerabdruck: str | None = None, server_adresse: st
     def uebergabe_bestaetigen(bid: str, kk: K, s: S, key: IK = None) -> dict[str, Any]:
         return idempotent(kk, s, key, f"uebergabe:{bid}", lambda: behandlung.uebergabe_bestaetigen(kk, s, bid),
                           lambda: behandlung.status(kk, s, bid))  # fmt: skip
+
+    # ── Live-Aufnahme (Plan 5.3) ─────────────────────────────────────────
+    @app.websocket("/ws/aufnahme/{bid}")
+    async def aufnahme_ws(ws: WebSocket, bid: str) -> None:
+        """Siehe chairside/live.py. Anmeldung mit `aufnahme_token` (Query oder Header X-Aufnahme-Token,
+        gilt ohne Sitzung) oder mit Sitzungstoken (Rolle Ärzt:in/Assistenz, Raum passt)."""
+        import time
+
+        token = ws.query_params.get("aufnahme_token") or ws.headers.get("x-aufnahme-token")
+        sitzungstoken = (ws.headers.get("authorization") or "").removeprefix(
+            "Bearer "
+        ) or ws.query_params.get("token")
+
+        def anmelden() -> tuple[str, str | None, set[int]]:
+            with k.sperre:
+                if token:
+                    b = live.pruefe_aufnahme_token(k, bid, token)
+                    return (
+                        f"geraet:{b['aufnahme_geraet_id']}",
+                        b["aufnahme_geraet_id"],
+                        live.vorhandene_seqs(k, bid),
+                    )
+                if not sitzungstoken:
+                    raise Problem(401, "nicht_angemeldet", "Bitte anmelden")
+                s = auth.sitzung_aus_token(k.conn, k.uhr, k.e.server, sitzungstoken)
+                behandlung.status(k, s, bid)  # prüft Rolle und Raum
+                return s.benutzer_id, s.geraet_id, live.vorhandene_seqs(k, bid)
+
+        try:
+            akteur, geraet_id, seqs = await asyncio.to_thread(anmelden)
+        except Problem as p:
+            await ws.close(code=4401 if p.status == 401 else 4403, reason=p.code)
+            return
+        await ws.accept()
+        await ws.send_json({"typ": "hallo", "naechste_seq": live.naechste_seq(seqs), "format": live.FORMAT,
+                            "fehlt": live.fehlende(seqs)[:500]})  # fmt: skip
+        letzter_ack = letzter_pegel = 0.0
+        gemeldet = -1
+
+        def annehmen(daten: bytes) -> live.Block:
+            blk = live.lies_block(daten)
+            with k.sperre:
+                live.block_annehmen(k, bid, blk, akteur, geraet_id)
+            return blk
+
+        def stopp_versuch() -> list[int]:
+            with k.sperre:
+                aktuell = live.vorhandene_seqs(k, bid)
+                fehlt = live.fehlende(aktuell)
+                if not fehlt:
+                    with Transaktion(k.conn):
+                        live.stoppen(k, bid, akteur, geraet_id)
+                return fehlt
+
+        try:
+            while True:
+                nachricht = await ws.receive()
+                if nachricht["type"] == "websocket.disconnect":
+                    return
+                if nachricht.get("bytes") is not None:
+                    try:
+                        blk = await asyncio.to_thread(annehmen, nachricht["bytes"])
+                    except Problem as p:
+                        await ws.send_json({"typ": "fehler", "code": p.code, "seq": p.extra.get("seq")})
+                        if p.code == "aufnahme_beendet":
+                            await ws.close(code=4409, reason=p.code)
+                            return
+                        continue
+                    seqs.add(blk.seq)
+                    jetzt = time.monotonic()
+                    bis = live.naechste_seq(seqs) - 1
+                    if bis != gemeldet and jetzt - letzter_ack >= k.e.server.ack_intervall_s:
+                        await ws.send_json({"typ": "ack", "bis_seq": bis})
+                        letzter_ack, gemeldet = jetzt, bis
+                    if jetzt - letzter_pegel >= k.e.server.pegel_intervall_s:
+                        await ws.send_json(live.pegel(blk.pcm))
+                        letzter_pegel = jetzt
+                    continue
+                try:
+                    befehl = json.loads(nachricht.get("text") or "{}").get("typ")
+                except ValueError:
+                    befehl = None
+                if befehl == "ping":
+                    await ws.send_json({"typ": "pong"})
+                elif befehl == "stopp":
+                    try:
+                        fehlt = await asyncio.to_thread(stopp_versuch)
+                    except Problem as p:
+                        await ws.send_json({"typ": "fehler", "code": p.code, "seq": None})
+                        continue
+                    bis = live.naechste_seq(seqs) - 1
+                    await ws.send_json({"typ": "ack", "bis_seq": bis})
+                    if fehlt:
+                        await ws.send_json({"typ": "fehlt", "seq": fehlt[:500]})
+                    else:
+                        await ws.send_json({"typ": "gestoppt"})
+                        await ws.close()
+                        return
+                else:
+                    await ws.send_json({"typ": "fehler", "code": "befehl_unbekannt", "seq": None})
+        except WebSocketDisconnect:
+            return
 
     # ── Ereignisse (Plan 5.4): nur IDs und Status ─────────────────────────
     @app.websocket("/ws/ereignisse")

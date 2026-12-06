@@ -1,12 +1,14 @@
 """Ganzer Durchlauf über die echte API, wie ihn später iPad und Mac machen (Plan 12.2).
 
 `chairside server vorfuehrung` läuft ohne Server im selben Prozess (Fake-Modell, Platzhalterdaten).
-Mit `--url` läuft dasselbe gegen einen gestarteten Server.
+Mit `--url` läuft dasselbe gegen einen gestarteten Server. Mit `--wav` wird statt des Transkripts eine
+Aufnahme live über den WebSocket gestreamt (wie später das iPad) und während der Aufnahme transkribiert.
 """
 
 from __future__ import annotations
 
 from collections.abc import Callable
+from contextlib import AbstractContextManager
 from datetime import timedelta
 from pathlib import Path
 from typing import Any
@@ -14,7 +16,7 @@ from typing import Any
 import httpx
 
 from chairside.auth import WIEN
-from chairside.geraetesim import ApiFehler, SimGeraet
+from chairside.geraetesim import ApiFehler, SimAufnahme, SimGeraet
 from chairside.zeit import Uhr, iso
 
 BEISPIELE = Path(__file__).resolve().parents[2] / "beispiele"
@@ -44,6 +46,9 @@ def fuehre_durch(
     worker: Callable[[], Any] | None = None,
     uhr: Uhr | None = None,
     transkript: Path = BEISPIELE / "rollenspiel-01.transkript.json",
+    wav: Path | None = None,
+    ws_fabrik: Callable[[str], AbstractContextManager[Any]] | None = None,
+    asr_schritt: Callable[[], Any] | None = None,
 ) -> dict[str, Any]:
     uhr = uhr or Uhr()
     sag("1. Admin koppelt den Mac in der Zentrale und meldet sich mit PIN an")
@@ -92,10 +97,17 @@ def fuehre_durch(
     )
     b = ipad.post("/behandlungen", {"termin_id": termin["id"]})
     bid = b["id"]
-    with open(transkript, "rb") as datei:
-        ipad.anfrage("POST", f"/behandlungen/{bid}/aufnahme", files={"datei": ("t.json", datei, "application/json")},
-                     data={"art": "transkript"})  # fmt: skip
-    sag("   Aufnahme (hier ein Transkript) ist verschlüsselt am Server, Verarbeitung läuft …")
+    if wav is not None:
+        if ws_fabrik is None:
+            raise ValueError("Live-Aufnahme braucht eine WebSocket-Verbindung")
+        _live_streamen(ipad, bid, str(b["aufnahme_token"]), wav, ws_fabrik, asr_schritt, sag)
+    else:
+        with open(transkript, "rb") as datei:
+            ipad.anfrage("POST", f"/behandlungen/{bid}/aufnahme",
+                         files={"datei": ("t.json", datei, "application/json")}, data={"art": "transkript"})  # fmt: skip
+        sag("   Aufnahme (hier ein Transkript) ist verschlüsselt am Server, Verarbeitung läuft …")
+    if asr_schritt:
+        asr_schritt()
 
     if worker:
         worker()
@@ -139,3 +151,42 @@ def fuehre_durch(
         f"10. Audit-Kette: {'in Ordnung' if pruefung['ok'] else pruefung['fehler']}, letzter Hash {pruefung['letzter_hash'][:16]}…"
     )
     return {"behandlung_id": bid, "status": st["status"], "audit_ok": pruefung["ok"], "kartei_text": text}
+
+
+def _live_streamen(
+    ipad: SimGeraet,
+    bid: str,
+    token: str,
+    wav: Path,
+    ws_fabrik: Callable[[str], AbstractContextManager[Any]],
+    asr_schritt: Callable[[], Any] | None,
+    sag: Callable[[str], None],
+) -> None:
+    """Streamt die Datei in 1-s-Blöcken (so schnell es geht, nicht in Echtzeit) und zeigt den Fortschritt."""
+    import numpy as np
+
+    from chairside.audio import lade_audio
+
+    audio = lade_audio(wav, hochpass_hz=0)
+    pcm = (np.clip(audio.kanaele, -1, 1) * 32767).astype("<i2").tobytes()
+    sim = SimAufnahme(pcm)
+    n = len(sim.bloecke)
+    sag(f"   Live-Aufnahme: {wav.name}, {n} s, wird in 1-s-Blöcken gestreamt")
+    with ws_fabrik(f"/ws/aufnahme/{bid}?aufnahme_token={token}") as verbindung:
+        sim.verbinden(verbindung)
+        for von in range(0, n, 30):
+            sim.sende(list(range(von, min(von + 30, n))))
+            sim.abgleichen()
+            if asr_schritt:
+                asr_schritt()
+            st = ipad.get(f"/behandlungen/{bid}")
+            pegel = [m for m in sim.nachrichten if m["typ"] == "pegel"]
+            letzter = pegel[-1] if pegel else {}
+            sag(f"   {st['aufgenommen_s']:.0f} s aufgenommen, {st['transkribiert_s']:.0f} s transkribiert, "
+                f"Pegel L {letzter.get('L', 0):.0f} / R {letzter.get('R', 0):.0f} dBFS")  # fmt: skip
+        sim.stoppen()
+    sag(
+        "   gestoppt, alle Blöcke bestätigt"
+        if not sim.unbestaetigt
+        else f"   unbestätigt: {sorted(sim.unbestaetigt)}"
+    )

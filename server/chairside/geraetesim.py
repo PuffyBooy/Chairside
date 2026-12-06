@@ -7,9 +7,10 @@ koppeln, Challenge signieren, mit PIN oder „Touch ID" anmelden, Freigabe signi
 from __future__ import annotations
 
 import base64
+import json
 import time
 import uuid
-from typing import Any
+from typing import Any, Protocol
 
 import httpx
 from cryptography.hazmat.primitives import hashes, serialization
@@ -142,3 +143,112 @@ class SimGeraet:
             if st in ziele or time.monotonic() > ende:
                 return st
             time.sleep(takt)
+
+
+# ── Live-Aufnahme wie die iPad-App (Plan 5.3, 11) ─────────────────────────
+class WsVerbindung(Protocol):
+    def send_bytes(self, daten: bytes) -> None: ...
+    def send_json(self, daten: Any) -> None: ...
+    def receive_json(self) -> Any: ...
+    def close(self) -> None: ...
+
+
+class WebsocketsAdapter:
+    """Echte Verbindung über `websockets` (für `--url`), gleiche Methoden wie der TestClient."""
+
+    def __init__(self, url: str, ssl_kontext: Any = None) -> None:
+        from websockets.sync.client import connect
+
+        self.ws = connect(url, ssl=ssl_kontext, open_timeout=10)
+
+    def send_bytes(self, daten: bytes) -> None:
+        self.ws.send(daten)
+
+    def send_json(self, daten: Any) -> None:
+        self.ws.send(json.dumps(daten))
+
+    def receive_json(self) -> Any:
+        return json.loads(self.ws.recv(timeout=60))
+
+    def close(self) -> None:
+        self.ws.close()
+
+    def __enter__(self) -> WebsocketsAdapter:
+        return self
+
+    def __exit__(self, *_: object) -> None:
+        self.close()
+
+
+class SimAufnahme:
+    """Puffert Blöcke wie die App: Ein Block bleibt im Puffer, bis der Server ihn bestätigt (`ack`).
+    Nach einem Verbindungsabbruch wird ab `naechste_seq` und alles aus `fehlt` nachgesendet."""
+
+    def __init__(self, pcm: bytes, block_samples: int = 16_000) -> None:
+        from chairside.live import BYTES_PRO_SAMPLE
+
+        n = block_samples * BYTES_PRO_SAMPLE
+        self.bloecke = [pcm[i : i + n] for i in range(0, len(pcm), n)]
+        self.block_samples = block_samples
+        self.unbestaetigt: set[int] = set()
+        self.nachrichten: list[dict[str, Any]] = []
+        self.ws: WsVerbindung | None = None
+
+    def roh(self, seq: int, crc: int | None = None) -> bytes:
+        from chairside.live import baue_block
+
+        return baue_block(seq, seq * self.block_samples, self.bloecke[seq], crc)
+
+    def verbinden(self, ws: WsVerbindung) -> dict[str, Any]:
+        self.ws = ws
+        hallo: dict[str, Any] = ws.receive_json()
+        assert hallo["typ"] == "hallo", hallo
+        self.nachrichten.append(hallo)
+        return hallo
+
+    def sende(self, seqs: list[int], kaputt: set[int] | None = None) -> None:
+        assert self.ws is not None
+        for seq in seqs:
+            self.unbestaetigt.add(seq)
+            self.ws.send_bytes(self.roh(seq, crc=0xDEADBEEF if seq in (kaputt or set()) else None))
+
+    def _verarbeite(self, m: dict[str, Any]) -> None:
+        self.nachrichten.append(m)
+        if m["typ"] == "ack":
+            self.unbestaetigt = {s for s in self.unbestaetigt if s > m["bis_seq"]}
+
+    def lies(self, anzahl: int) -> None:
+        assert self.ws is not None
+        for _ in range(anzahl):
+            self._verarbeite(self.ws.receive_json())
+
+    def abgleichen(self) -> None:
+        """`ping` senden und bis `pong` lesen: danach hat der Server alle vorher gesendeten Blöcke
+        verarbeitet (eine Verbindung wird der Reihe nach abgearbeitet)."""
+        assert self.ws is not None
+        self.ws.send_json({"typ": "ping"})
+        while True:
+            m = self.ws.receive_json()
+            if m["typ"] == "pong":
+                return
+            self._verarbeite(m)
+
+    def stoppen(self, max_runden: int = 5) -> list[dict[str, Any]]:
+        """`stopp` senden, fehlende Blöcke nachsenden, bis der Server `gestoppt` meldet."""
+        assert self.ws is not None
+        for _ in range(max_runden):
+            self.ws.send_json({"typ": "stopp"})
+            while True:
+                m = self.ws.receive_json()
+                self._verarbeite(m)
+                if m["typ"] == "gestoppt":
+                    return self.nachrichten
+                if m["typ"] == "fehlt":
+                    self.sende(m["seq"])
+                    break
+        raise RuntimeError("Server meldet weiter fehlende Blöcke")
+
+    def trennen(self) -> None:
+        if self.ws is not None:
+            self.ws.close()
+            self.ws = None

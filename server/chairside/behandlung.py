@@ -14,7 +14,10 @@ import re
 from dataclasses import asdict
 from typing import Any
 
+import numpy as np
+
 from chairside import audit, auth, jobs
+from chairside.audio import lade_audio
 from chairside.auth import Sitzung
 from chairside.db import Transaktion
 from chairside.extraktion import validiere
@@ -23,7 +26,8 @@ from chairside.jsonpatch import wende_an
 from chairside.kartei import kartei_text
 from chairside.kern import Kern, sha256_json
 from chairside.krypto import SchluesselFehlt
-from chairside.modelle import Transkript
+from chairside.live import RATE, neues_aufnahme_token
+from chairside.modelle import Abschnitt, Annotation, Transkript
 from chairside.regeln import berechne_leistungen
 from chairside.stammdaten import gueltige_einwilligung
 from chairside.zeit import aus_iso, ulid
@@ -32,7 +36,6 @@ from chairside.zustand import VOR_FREIGABE, wechsel
 log = logging.getLogger(__name__)
 
 AUFNAHME_ARTEN = ("wav", "transkript")
-BLOCK = 64_000  # Bytes je verschlüsseltem Block im Container (1 s PCM 16 kHz Stereo s16)
 _FLAECHE = re.compile(r"^[MOIDBL]{1,5}$")
 FDI_GUELTIG = re.compile(r"^([1-4][1-8]|[5-8][1-5])$")
 
@@ -187,10 +190,12 @@ def anlegen(k: Kern, s: Sitzung, *, termin_id: str | None, patient_id: str | Non
             (bid, termin_id, patient_id, raum_id, behandler_id, ew["id"], k.uhr.iso(), k.uhr.iso()),
         )
         k.tresor.neuer_dek(bid)
+        token = neues_aufnahme_token(k, bid, s.geraet_id)
         audit.schreibe(k.conn, k.uhr, s.benutzer_id, "behandlung_angelegt", "behandlung", bid,
                        {"raum_id": raum_id}, geraet_id=s.geraet_id)  # fmt: skip
         k.ereignis(f"raum:{raum_id}", "aufnahme_status", {"behandlung_id": bid, "status": "angelegt"})
-    return status(k, s, bid)
+    # Das Token bekommt nur das anlegende Gerät, genau einmal (Aufnahme ohne Sitzung, Plan 8.3)
+    return {**status(k, s, bid), "aufnahme_token": token}
 
 
 def status(k: Kern, s: Sitzung, bid: str) -> dict[str, Any]:
@@ -205,7 +210,16 @@ def status(k: Kern, s: Sitzung, bid: str) -> dict[str, Any]:
         "termin_id": b["termin_id"], "dauer_ms": b["dauer_ms"], "offene_rueckfragen": _offene_rueckfragen(k, bid),
         "hinweis": b["pruef_hinweis"], "audio_geloescht": b["audio_geloescht_am"] is not None,
         "inhalte_geloescht": b["inhalte_geloescht_am"] is not None,
+        "unterbrochen": b["unterbrochen_seit"] is not None, "fehlende_bloecke": b["fehlende_bloecke"],
+        "aufgenommen_s": _aufgenommen_s(k, bid), "transkribiert_s": round(b["asr_bis_sample"] / RATE, 1),
+        "asr_fehler": b["asr_fehler"],
     }  # fmt: skip
+
+
+def _aufgenommen_s(k: Kern, bid: str) -> float:
+    ende = k.conn.execute("SELECT MAX(start_sample + samples) FROM audio_block WHERE behandlung_id = ?",
+                          (bid,)).fetchone()[0]  # fmt: skip
+    return round((ende or 0) / RATE, 1)
 
 
 def liste(
@@ -231,77 +245,88 @@ def liste(
 
 # ── Aufnahme annehmen ─────────────────────────────────────────────────────
 def aufnahme_hochladen(k: Kern, s: Sitzung, bid: str, art: str, daten: bytes) -> dict[str, Any]:
+    """Fertige Aufnahme als Datei. `wav` wird in 1-s-PCM-Blöcke wie bei der Live-Aufnahme umgewandelt
+    und läuft dann denselben Weg (asr-Prozess, dann Extraktion). `transkript` (JSON) überspringt die
+    Spracherkennung, zum Testen ohne Audio."""
+    from chairside.live import Block, block_annehmen, stoppen
+
     if art not in AUFNAHME_ARTEN:
         raise Problem(422, "art_ungueltig", "art muss wav oder transkript sein")
     b = _b(k, bid)
     _darf_sehen(s, b)
     if b["status"] != "angelegt":
         raise Problem(409, "zustand_ungueltig", "Aufnahme nur bei angelegter Behandlung möglich")
-    if art == "transkript":
+    if art == "wav":
         try:
-            Transkript.aus_dict(json.loads(daten.decode("utf-8")))
-        except (ValueError, KeyError, TypeError) as exc:
-            raise Problem(422, "transkript_ungueltig", "Transkript-JSON passt nicht zum Format") from exc
-    pfad = k.audio_pfad(bid)
-    bloecke = [daten[i : i + BLOCK] for i in range(0, len(daten), BLOCK)] or [b""]
+            audio = lade_audio(io.BytesIO(daten), hochpass_hz=0)
+        except Exception as exc:  # noqa: BLE001 – soundfile wirft verschiedene Typen
+            raise Problem(422, "audio_ungueltig", "Datei ist kein lesbares Audio") from exc
+        pcm = (np.clip(audio.kanaele, -1, 1) * 32767).astype("<i2").tobytes()
+        for seq, start in enumerate(range(0, audio.kanaele.shape[0], RATE)):
+            stueck = pcm[start * 4 : (start + RATE) * 4]
+            block_annehmen(k, bid, Block(seq, start, len(stueck) // 4, stueck), s.benutzer_id, s.geraet_id)
+        with Transaktion(k.conn):
+            stoppen(k, bid, s.benutzer_id, s.geraet_id, "datei")
+        return status(k, s, bid)
+    try:
+        Transkript.aus_dict(json.loads(daten.decode("utf-8")))
+    except (ValueError, KeyError, TypeError) as exc:
+        raise Problem(422, "transkript_ungueltig", "Transkript-JSON passt nicht zum Format") from exc
     with Transaktion(k.conn):
         wechsel(k.conn, k.uhr, bid, "aufnahme", s.benutzer_id, geraet_id=s.geraet_id)
-        offsets = k.tresor.audio_schreiben(pfad, bid, bloecke)
-        for seq, (off, blk) in enumerate(zip(offsets, bloecke, strict=True)):
-            k.conn.execute(
-                "INSERT INTO audio_block (behandlung_id, seq, start_sample, samples, datei_offset, empfangen_am)"
-                " VALUES (?,?,?,?,?,?)",
-                (bid, seq, seq * BLOCK // 4, len(blk) // 4, off, k.uhr.iso()),
-            )
-        k.conn.execute("UPDATE behandlung SET aufnahme_start = ?, aufnahme_ende = ? WHERE id = ?",
-                       (k.uhr.iso(), k.uhr.iso(), bid))  # fmt: skip
+        off = k.tresor.audio_block_schreiben(k.audio_pfad(bid), bid, 0, daten)
+        k.conn.execute(
+            "INSERT INTO audio_block (behandlung_id, seq, start_sample, samples, datei_offset, empfangen_am)"
+            " VALUES (?,?,?,?,?,?)",
+            (bid, 0, 0, 0, off, k.uhr.iso()),
+        )
+        k.conn.execute("UPDATE behandlung SET aufnahme_start = ?, aufnahme_ende = ?, asr_fertig = 1,"
+                       " aufnahme_token_hash = NULL, modellversionen = ? WHERE id = ?",
+                       (k.uhr.iso(), k.uhr.iso(), json.dumps({"asr": "transkript"}), bid))  # fmt: skip
         audit.schreibe(k.conn, k.uhr, s.benutzer_id, "aufnahme_start", "behandlung", bid, {"art": art},
                        geraet_id=s.geraet_id)  # fmt: skip
-        _stopp(k, s, bid, art)
+        wechsel(k.conn, k.uhr, bid, "nachlauf", s.benutzer_id, geraet_id=s.geraet_id)
+        audit.schreibe(
+            k.conn, k.uhr, s.benutzer_id, "aufnahme_stopp", "behandlung", bid, geraet_id=s.geraet_id
+        )
+        jobs.einreihen(k.conn, k.uhr, "verarbeiten", {"behandlung_id": bid, "art": "transkript"}, prioritaet=1,
+                       eindeutig=f"verarbeiten:{bid}", max_versuche=3)  # fmt: skip
     return status(k, s, bid)
-
-
-def _stopp(k: Kern, s: Sitzung, bid: str, art: str) -> None:
-    wechsel(k.conn, k.uhr, bid, "nachlauf", s.benutzer_id, geraet_id=s.geraet_id)
-    audit.schreibe(k.conn, k.uhr, s.benutzer_id, "aufnahme_stopp", "behandlung", bid, geraet_id=s.geraet_id)
-    jobs.einreihen(k.conn, k.uhr, "verarbeiten", {"behandlung_id": bid, "art": art}, prioritaet=1,
-                   eindeutig=f"verarbeiten:{bid}", max_versuche=3)  # fmt: skip
 
 
 # ── Verarbeitung im Worker ────────────────────────────────────────────────
 def verarbeite(k: Kern, bid: str, art: str) -> None:
     """Job `verarbeiten`: entschlüsseln → Pipeline aus Phase 1 → Ergebnis verschlüsselt speichern."""
-    from chairside.verarbeitung import transkript_aus_audio, verarbeite_transkript
+    from chairside.verarbeitung import verarbeite_transkript
 
     b = _b(k, bid)
     if b["status"] not in ("nachlauf", "extraktion"):  # extraktion: Wiederholung nach Absturz
         log.info("verarbeiten übersprungen", extra={"behandlung_id": bid})
         return
-    roh = b"".join(k.tresor.audio_lesen(k.audio_pfad(bid), bid))
-    modelle: dict[str, str] = {}
-    if art == "transkript":
+    modelle: dict[str, str] = json.loads(b["modellversionen"] or "{}")
+    if art == "live":
+        t = lade_transkript(k, bid)  # Abschnitte hat der asr-Prozess schon geschrieben
+    else:
+        roh = b"".join(k.tresor.audio_lesen(k.audio_pfad(bid), bid))
         t = Transkript.aus_dict(json.loads(roh.decode("utf-8")))
         from chairside.normalisierung import normalisiere_abschnitt
 
         for a in t.abschnitte:
             if not a.text_norm:
                 normalisiere_abschnitt(a)
-        modelle["asr"] = "transkript"
-    else:
-        asr = k.asr_fabrik()
-        t, _ = transkript_aus_audio(io.BytesIO(roh), asr, k.e)
-        modelle["asr"] = asr.name
     with Transaktion(k.conn):
         if _b(k, bid)["status"] == "nachlauf":
             wechsel(k.conn, k.uhr, bid, "extraktion", "system:worker")
-        k.conn.execute("UPDATE behandlung SET dauer_ms = ? WHERE id = ?", (int(t.dauer_s * 1000), bid))
+        if art != "live":
+            k.conn.execute("UPDATE behandlung SET dauer_ms = ? WHERE id = ?", (int(t.dauer_s * 1000), bid))
     llm = k.llm_fabrik()
     d = verarbeite_transkript(t, llm, k.e, k.regel_ordner)
     modelle.update({"llm": llm.name, "schema": "eintrag-1.0"})
     with Transaktion(k.conn):
         if _b(k, bid)["status"] != "extraktion":  # inzwischen abgebrochen
             return
-        _speichere_abschnitte(k, bid, t)
+        if art != "live":
+            _speichere_abschnitte(k, bid, t)
         _speichere_entwurf(k, bid, 1, d.pruefung.entwurf, "modell")
         _leistungen_neu(k, bid, 1, d.pruefung.entwurf)
         for nr, r in enumerate(d.pruefung.rueckfragen, 1):
@@ -336,20 +361,42 @@ def verarbeite(k: Kern, bid: str, art: str) -> None:
         k.ereignis(f"benutzer:{b['behandler_id']}", "entwurf_fertig", {"behandlung_id": bid})
 
 
+def speichere_abschnitt(k: Kern, bid: str, nr: int, a: Abschnitt) -> None:
+    aid = f"{bid}-{a.id}"
+    quelle = "kanal" if a.kanal in ("links", "rechts") else "transkript"
+    k.conn.execute(
+        "INSERT INTO abschnitt (id, behandlung_id, nr, kanal, start_ms, ende_ms, sprecher, sprecher_quelle,"
+        " sprecher_sicherheit, sprache, text_enc, text_norm_enc, asr_logprob, no_speech_prob, ueberlappend,"
+        " verworfen_grund) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+        (aid, bid, nr, a.kanal, int(a.start * 1000), int(a.ende * 1000), a.sprecher, quelle,
+         a.sprecher_sicherheit, a.sprache, k.ver(bid, "abschnitt", "text_enc", aid, a.text),
+         k.ver(bid, "abschnitt", "text_norm_enc", aid,
+               {"id": a.id, "text_norm": a.text_norm, "annotationen": [asdict(x) for x in a.annotationen]}),
+         a.avg_logprob, a.no_speech_prob, int(a.ueberlappend), a.verworfen_grund),
+    )  # fmt: skip
+
+
 def _speichere_abschnitte(k: Kern, bid: str, t: Transkript) -> None:
     for nr, a in enumerate(t.abschnitte, 1):
-        aid = f"{bid}-{a.id}"
-        quelle = "kanal" if a.kanal in ("links", "rechts") else "transkript"
-        k.conn.execute(
-            "INSERT INTO abschnitt (id, behandlung_id, nr, kanal, start_ms, ende_ms, sprecher, sprecher_quelle,"
-            " sprecher_sicherheit, sprache, text_enc, text_norm_enc, asr_logprob, no_speech_prob, ueberlappend,"
-            " verworfen_grund) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
-            (aid, bid, nr, a.kanal, int(a.start * 1000), int(a.ende * 1000), a.sprecher, quelle,
-             a.sprecher_sicherheit, a.sprache, k.ver(bid, "abschnitt", "text_enc", aid, a.text),
-             k.ver(bid, "abschnitt", "text_norm_enc", aid,
-                   {"id": a.id, "text_norm": a.text_norm, "annotationen": [asdict(x) for x in a.annotationen]}),
-             a.avg_logprob, a.no_speech_prob, int(a.ueberlappend), a.verworfen_grund),
-        )  # fmt: skip
+        speichere_abschnitt(k, bid, nr, a)
+
+
+def lade_transkript(k: Kern, bid: str) -> Transkript:
+    """Transkript aus den (verschlüsselten) Abschnitten der Datenbank, z. B. nach Live-Aufnahme."""
+    b = _b(k, bid)
+    abschnitte = []
+    for z in k.conn.execute("SELECT * FROM abschnitt WHERE behandlung_id = ? ORDER BY nr", (bid,)):
+        norm = k.ent_json(bid, "abschnitt", "text_norm_enc", z["id"], z["text_norm_enc"])
+        abschnitte.append(Abschnitt(
+            id=norm["id"], start=z["start_ms"] / 1000, ende=z["ende_ms"] / 1000, kanal=z["kanal"],
+            sprecher=z["sprecher"], sprecher_sicherheit=z["sprecher_sicherheit"],
+            text=k.ent(bid, "abschnitt", "text_enc", z["id"], z["text_enc"]) or "", text_norm=norm["text_norm"],
+            annotationen=[Annotation(**x) for x in norm["annotationen"]], sprache=z["sprache"],
+            avg_logprob=z["asr_logprob"], no_speech_prob=z["no_speech_prob"], ueberlappend=bool(z["ueberlappend"]),
+            verworfen_grund=z["verworfen_grund"],
+        ))  # fmt: skip
+    asr = json.loads(b["modellversionen"] or "{}").get("asr", "")
+    return Transkript(abschnitte, (b["dauer_ms"] or 0) / 1000, asr)
 
 
 def transkript(k: Kern, s: Sitzung, bid: str) -> dict[str, Any]:
@@ -713,3 +760,65 @@ def abbrechen(k: Kern, s: Sitzung, bid: str, grund: str) -> dict[str, Any]:
             raise Problem(409, "zustand_ungueltig", "Nach der Freigabe ist kein Abbruch mehr möglich")
         abbrechen_intern(k, bid, s.benutzer_id, grund, s.geraet_id)
     return {"id": bid, "status": "abgebrochen"}
+
+
+# ── Live-Aufnahme: Stopp, Kanäle, Nachhören ───────────────────────────────
+def stopp(k: Kern, s: Sitzung, bid: str) -> dict[str, Any]:
+    """Stopp per REST (z. B. wenn die Verbindung weg ist). Fehlende Blöcke zählen als Stille."""
+    from chairside.live import stoppen
+
+    with Transaktion(k.conn):
+        b = _b(k, bid)
+        _darf_sehen(s, b)
+        stoppen(k, bid, s.benutzer_id, s.geraet_id)
+    return status(k, s, bid)
+
+
+def kanaele_setzen(k: Kern, s: Sitzung, bid: str, belegung: dict[str, str]) -> dict[str, Any]:
+    """Sender vertauscht (Plan 11): Belegung für diese Behandlung umschalten, auch rückwirkend."""
+    from chairside.live import ROLLEN_KANAL
+
+    if set(belegung) != {"L", "R"} or any(v not in ROLLEN_KANAL for v in belegung.values()):
+        raise Problem(
+            422, "belegung_ungueltig", "Belegung braucht L und R mit arzt, patient, assistenz oder unbekannt"
+        )
+    with Transaktion(k.conn):
+        b = _b(k, bid)
+        _darf_sehen(s, b)
+        if b["status"] not in ("angelegt", "aufnahme", "nachlauf"):
+            raise Problem(409, "zustand_ungueltig", "Kanäle nur während der Aufnahme umschaltbar")
+        k.conn.execute("UPDATE behandlung SET kanal_belegung = ? WHERE id = ?", (json.dumps(belegung), bid))
+        for kanal, rolle in (("links", belegung["L"]), ("rechts", belegung["R"])):
+            k.conn.execute("UPDATE abschnitt SET sprecher = ? WHERE behandlung_id = ? AND kanal = ? AND sprecher_quelle = 'kanal'",
+                           (rolle, bid, kanal))  # fmt: skip
+        audit.schreibe(k.conn, k.uhr, s.benutzer_id, "kanal_umgeschaltet", "behandlung", bid,
+                       {"von": json.dumps(json.loads(b["kanal_belegung"] or "{}")), "nach": json.dumps(belegung)},
+                       geraet_id=s.geraet_id)  # fmt: skip
+    return status(k, s, bid)
+
+
+def abschnitt_audio(k: Kern, s: Sitzung, bid: str, abschnitt: str) -> bytes:
+    """Nachhören (Plan 7.2): 5 s vor bis 2 s nach dem Abschnitt, als WAV. Nur Ärzt:in, nur bis zur Übergabe."""
+    from chairside.live import als_wav, pcm_gesamt
+
+    b = _b(k, bid)
+    _darf_sehen(s, b)
+    if not s.hat("arzt"):
+        raise rolle_fehlt()
+    if json.loads(b["modellversionen"] or "{}").get("asr") == "transkript":
+        raise Problem(409, "kein_audio", "Diese Behandlung wurde als Transkript hochgeladen")
+    if b["audio_geloescht_am"] or not k.audio_pfad(bid).exists():
+        raise Problem(410, "audio_geloescht", "Das Audio ist schon gelöscht")
+    z = k.conn.execute(
+        "SELECT start_ms, ende_ms FROM abschnitt WHERE id = ?", (f"{bid}-{abschnitt}",)
+    ).fetchone()
+    if z is None:
+        raise nicht_gefunden("Abschnitt")
+    pcm, ende = pcm_gesamt(k, bid, mit_luecken=True)
+    von = max(0, (z["start_ms"] - 5000) * RATE // 1000)
+    bis = min(ende, (z["ende_ms"] + 2000) * RATE // 1000)
+    with Transaktion(k.conn):
+        audit.schreibe(
+            k.conn, k.uhr, s.benutzer_id, "audio_nachgehoert", "behandlung", bid, geraet_id=s.geraet_id
+        )
+    return als_wav(pcm[von * 4 : bis * 4])
