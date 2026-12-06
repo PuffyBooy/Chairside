@@ -1,6 +1,6 @@
 # Chairside – Backend-Plan (Umsetzungsebene)
 
-Stand: 6. Dezember 2026 · Rev. 3 · Status: Entwurf zur Diskussion, baut auf Rev. 2 (PR #2) auf
+Stand: 6. Dezember 2026 · Rev. 3.1 (mit Alex' Antworten auf Q1–Q5) · Status: Entwurf zur Diskussion, baut auf Rev. 2 (PR #2) auf
 
 > **Hinweis Recht:** Alle Aussagen zu DSGVO, MDR, AI Act, Dokumentationspflichten und Aufbewahrungsfristen sind technische Annahmen, keine Rechtsberatung. Sie müssen von einer Fachanwältin bzw. einem Fachanwalt für Medizin- und Datenschutzrecht geprüft werden, **bevor echte Patientendaten verarbeitet werden**.
 
@@ -36,7 +36,7 @@ Stand: 6. Dezember 2026 · Rev. 3 · Status: Entwurf zur Diskussion, baut auf Re
 ## 0. Kurzfassung
 
 - **Ein zentraler Server, alle Clients nur über die API.** iPads (Behandlungsraum) und Macs (Zentrale, Raum-Macs) sind native SwiftUI-Apps ohne Modelle und ohne dauerhafte Daten.
-- **Server: Mac mini M4 Pro 64 GB** (Empfehlung, nicht Pflicht). Der Code trennt Modelle hinter Schnittstellen, damit ein Linux-Server mit NVIDIA-Karte später möglich bleibt.
+- **Server: noch nicht gekauft. Empfehlung: Mac Studio M5 Max (40-Kern-GPU) mit 64 GB und 1 TB**, Alternative Mac mini M5 Pro 64 GB (Abschnitt 13.1). Kauf erst nach M0. Der M4 Pro aus Rev. 2 ist seit August 2026 abgelöst. Der Code trennt Modelle hinter Schnittstellen, damit ein Linux-Server mit NVIDIA-Karte später möglich bleibt.
 - **Python 3.12, FastAPI, SQLite (WAL), fünf Prozesse unter `launchd`:** `api`, `asr` (live), `worker` (Rest der Pipeline), `llm` (Modellserver, nur localhost), `bridge` (Kalender und Übergabe).
 - **Pipeline:** DJI Mic 2 Stereo → iPad → WebSocket → Server → Silero VAD pro Kanal → Kanal-Dominanz → Whisper large-v3-turbo (MLX) → Sprecherprüfung per Stimmprofil, Diarisierung nur bei Bedarf → FDI-Normalisierung → Qwen-MoE mit festem JSON-Schema und Zitatpflicht → deterministische Prüfung → Rückfragen → Regel-Engine Leistungen → Freigabe nur durch Ärzt:innen → Übergabe → Audio löschen.
 - **ASR-Modell wird in M0 entschieden, nicht vorher.** Kandidaten: Whisper large-v3-turbo, eine deutsch nachtrainierte Turbo-Variante und Voxtral (Mistral, Apache 2.0), das in einem aktuellen deutschen Medizin-Benchmark deutlich vor Whisper lag.
@@ -85,7 +85,7 @@ Stand: 6. Dezember 2026 · Rev. 3 · Status: Entwurf zur Diskussion, baut auf Re
 ### 2.1 Prozesse
 
 ```
- Raum 1..3                                        Server (Mac mini, LAN)
+ Raum 1..3                                        Server (Mac, LAN)     
 ┌───────────────────────┐   wss:// (Audio, Events) ┌────────────────────────────────────────────┐
 │ iPad-App "Raum"       │ ───────────────────────▶ │ api      FastAPI/uvicorn, :8443 TLS        │
 │  AVAudioEngine 2 Kan. │ ◀─────────────────────── │          Auth, REST, WebSockets, Audio-    │
@@ -677,7 +677,7 @@ Das iPad nimmt mit der Rate des DJI-Empfängers (48 kHz) auf und rechnet selbst 
 | 15 | Übergabe | `bridge` | Adapter | – | – | – |
 | 16 | Löschen | `worker` | Crypto-Shredding | – | – | – |
 
-**Speicherbudget Mac mini 64 GB (Ziel):** macOS und Dienste 8 GB · ASR 3–8 GB · Sprecher 1–2 GB · LLM 20–37 GB · KV-Cache und Puffer 4 GB · Reserve ≥ 8 GB. Passt, aber nur mit **einem** großen Sprachmodell. macOS gibt der GPU standardmäßig nur einen Teil des Speichers frei; bei Bedarf wird die Grenze mit `sysctl iogpu.wired_limit_mb` angehoben (beim Installieren gesetzt, im Status angezeigt).
+**Speicherbudget Server mit 64 GB (Ziel):** macOS und Dienste 8 GB · ASR 3–8 GB · Sprecher 1–2 GB · LLM 20–37 GB · KV-Cache und Puffer 4 GB · Reserve ≥ 8 GB. Passt, aber nur mit **einem** großen Sprachmodell. macOS gibt der GPU standardmäßig nur einen Teil des Speichers frei; bei Bedarf wird die Grenze mit `sysctl iogpu.wired_limit_mb` angehoben (beim Installieren gesetzt, im Status angezeigt).
 
 **Platte:** Modelle ca. 40–70 GB. Audio 115 MB pro 30 min, im ungünstigsten Fall (7 Tage nicht übergeben, 48 Behandlungen/Tag) ca. 40 GB. Datenbank klein (< 5 GB). Empfehlung: **1 TB SSD**, 512 GB reichen knapp.
 
@@ -1177,7 +1177,20 @@ Tabelle `qualitaet` (Abschnitt 3), pro Behandlung nach der Freigabe befüllt. Da
 
 ### 13.1 Hardware und Netz
 
-- Server: Mac mini M4 Pro, 64 GB, **1 TB**, per Ethernet, feste IP, Name `chairside.local`.
+- **Server (Q3: noch nicht gekauft).** Seit August 2026 gibt es neue Modelle; der Mac mini M4 Pro aus Rev. 2 ist abgelöst. Aktuelle Optionen mit genug Speicher (US-Listenpreise laut Apple-Konfigurator; in Österreich mit USt. höher, vor dem Kauf auf apple.com/at prüfen):
+
+  | Option | Konfiguration | US-Preis | Einschätzung |
+  |---|---|---|---|
+  | Mac mini M6 | max. 32 GB | – | **zu wenig Speicher** für Sprachmodell + Spracherkennung |
+  | Mac mini M5 Pro | 18-Kern-CPU, 20-Kern-GPU, **64 GB**, 1 TB | ca. 3 200 $ | reicht für den Pilot; 2,5-Gbit-Ethernet |
+  | **Mac Studio M5 Max** | 18-Kern-CPU, **40-Kern-GPU, 64 GB**, 1 TB | ca. 3 400 $ | **Empfehlung:** doppelt so viele GPU-Kerne und deutlich mehr Speicherbandbreite für ca. 200 $ mehr; das Sprachmodell wird dadurch ungefähr doppelt so schnell (geschätzt; die Geschwindigkeit hängt vor allem an der Bandbreite). 10-Gbit-Ethernet. Speicher lässt sich später nicht aufrüsten |
+  | Mac Studio M5 Max 128 GB | wie oben, 128 GB | ca. 5 000 $ | nur wenn später mehrere Praxen oder größere Modelle geplant sind |
+
+  **Warum 64 GB das Minimum sind:** Sprachmodell 20–37 GB, Spracherkennung 3–8 GB, Sprecher 1–2 GB, System 8 GB, Reserve. Mit 48 GB wären wir auf das kleinere, ungenauere 4-bit-Modell festgelegt.
+
+  **Warum erst nach M0 kaufen:** M0 braucht nur Aufnahmen und einen beliebigen Apple-Silicon-Mac für die Spracherkennung. Ob Voxtral Small (14+ GB) statt Whisper nötig wird, ändert den Speicherbedarf; das wissen wir erst nach M0. Spätestens für M1 (echte Geschwindigkeit messen) muss der Server da sein.
+
+  Aufstellung: per Ethernet, feste IP, Name `chairside.local`.
 - Kleine USV (Line-Interactive, ca. 600 VA) mit USB-Signal an den Mac (sauberes Herunterfahren).
 - 2 externe SSDs für Sicherungen im Wechsel.
 - WLAN: Wenn möglich eigene SSID/VLAN für iPads und Server, getrennt vom Gäste-WLAN. Mindestens: Gäste-WLAN darf den Server nicht erreichen (Q10).
@@ -1225,22 +1238,39 @@ Wichtig: Wer aus der Ferne wartet, ist datenschutzrechtlich wahrscheinlich **Auf
 
 ## 14. Meilensteine
 
-Aufwand in Wochen ist grob geschätzt und hängt stark von Alex' verfügbarer Zeit ab (Q4). Annahme: ca. 15 Stunden pro Woche von Alex, Code großteils von Claude, Alex testet und baut am Mac.
+Aufwand in Wochen ist grob geschätzt. **Annahme nach Alex' Antwort (Q4: „viele Stunden"): ca. 30–40 Stunden pro Woche**, Code großteils von Claude, Alex testet, baut am Mac und ist für M0 und M5 vor Ort. Was sich durch mehr Zeit nicht beschleunigen lässt: Termine in der Praxis (M0, M5), App-Verteilung über das Apple-Developer-Konto und Gate R.
 
 | # | Inhalt | Ergebnis | Abnahmekriterium (Vorschlag) | Aufwand |
 |---|---|---|---|---|
-| **M0 Messen** | 1 Tag in der Praxis: 15–20 Rollenspiel-Behandlungen mit DJI Mic 2 (interne Aufnahme der Sender und über iPad), Lärm echt, Ärzt:innen mit echtem Dialekt, Alex oder Personal als Patient:in. Danach ASR-Kandidaten vergleichen, DJI-Rauschfilter an/aus, Referenztranskripte erstellen | Entscheidung ASR-Modell und Aufnahmeweg; Golden Set v1 | Arzt-Kanal Wortfehlerrate ≤ 15 %, Zahnnummern ≥ 95 % richtig oder als Rückfrage erkannt; sonst Plan B (Nachtrainieren, Diktat-Gewohnheit) besprechen | 1 Tag vor Ort + 1–2 Wochen |
-| **M1 Pipeline-Prototyp** | Kommandozeile am Mac: `chairside verarbeite aufnahme.wav` → Transkript, Entwurf, Rückfragen, Leistungen (Platzhalterregeln); Eval-Harness; LLM-Kandidaten vergleichen; Ressourcen messen | Qualität messbar; Prompt, Schema, Prüfregeln stabil | stille Fehler ≤ 2 % der Felder; Median ≤ 3 Rückfragen pro Behandlung; Entwurf ≤ 90 s nach Ende auf dem Mac mini | 2–3 Wochen |
-| **M2 Server-Gerüst** | DB + Migrationen, Krypto, Auth (Kopplung, PIN), Rollen, Audit, Jobs, Zustände, Löschung, Systemstatus, REST ohne Audio | lauffähiger Dienst auf dem Mac mini | alle Tests aus 12.1–12.3 grün; Rechte-Matrix vollständig | 3–4 Wochen |
-| **M3 Aufnahme live** | iPad-App: Anmeldung, Tagesplan (manueller Kalender), Aufnahme mit Puffer und Pegelanzeige; `asr`-Prozess; WebSocket-Protokoll | Rollenspiel-Behandlung erzeugt Live-Transkript | 3 Räume parallel ohne Rückstau; WLAN-Ausfall 2 min ohne Datenverlust; `kill -9` ohne Datenverlust | 3–4 Wochen |
-| **M4 Freigabe-Durchlauf** | Entwurf, Rückfragen, Nachhören, Freigabe (PIN, Touch ID), Kartei-Text, Kopieren, Übergabe bestätigen; Mac-App Grundgerüst | vollständiger Durchlauf mit Rollenspiel | Ärzt:innen geben 10 Rollenspiel-Behandlungen frei; Zeit vom Stopp bis Freigabe im Median ≤ 2 min | 3–4 Wochen |
+| **M0 Messen** | 1 Tag in der Praxis: 15–20 Rollenspiel-Behandlungen mit DJI Mic 2 (interne Aufnahme der Sender und über iPad), Lärm echt, Ärzt:innen mit echtem Dialekt, Alex oder Personal als Patient:in. Danach ASR-Kandidaten vergleichen, DJI-Rauschfilter an/aus, Referenztranskripte erstellen | Entscheidung ASR-Modell und Aufnahmeweg; Golden Set v1 | Arzt-Kanal Wortfehlerrate ≤ 15 %, Zahnnummern ≥ 95 % richtig oder als Rückfrage erkannt; sonst Plan B (Nachtrainieren, Diktat-Gewohnheit) besprechen | 1 Tag vor Ort + 1 Woche |
+| **M1 Pipeline-Prototyp** | Kommandozeile am Mac: `chairside verarbeite aufnahme.wav` → Transkript, Entwurf, Rückfragen, Leistungen (Platzhalterregeln); Eval-Harness; LLM-Kandidaten vergleichen; Ressourcen messen | Qualität messbar; Prompt, Schema, Prüfregeln stabil | stille Fehler ≤ 2 % der Felder; Median ≤ 3 Rückfragen pro Behandlung; Entwurf ≤ 90 s nach Ende auf dem Server | 2 Wochen |
+| **M2 Server-Gerüst** | DB + Migrationen, Krypto, Auth (Kopplung, PIN), Rollen, Audit, Jobs, Zustände, Löschung, Systemstatus, REST ohne Audio | lauffähiger Dienst auf dem Server | alle Tests aus 12.1–12.3 grün; Rechte-Matrix vollständig | 2–3 Wochen |
+| **M3 Aufnahme live** | iPad-App: Anmeldung, Tagesplan (manueller Kalender), Aufnahme mit Puffer und Pegelanzeige; `asr`-Prozess; WebSocket-Protokoll | Rollenspiel-Behandlung erzeugt Live-Transkript | 3 Räume parallel ohne Rückstau; WLAN-Ausfall 2 min ohne Datenverlust; `kill -9` ohne Datenverlust | 2–3 Wochen |
+| **M4 Freigabe-Durchlauf** | Entwurf, Rückfragen, Nachhören, Freigabe (PIN, Touch ID), Kartei-Text, Kopieren, Übergabe bestätigen; Mac-App Grundgerüst | vollständiger Durchlauf mit Rollenspiel | Ärzt:innen geben 10 Rollenspiel-Behandlungen frei; Zeit vom Stopp bis Freigabe im Median ≤ 2 min | 2–3 Wochen |
 | **Gate R** | **Rechtliche Freigabe:** DSFA, Einwilligungstext, Zweckbestimmung (MDR), Info zu KI (AI Act), AVV falls Fernwartung | Erlaubnis für echte Patientendaten | schriftlich vom Anwalt / von der Datenschutzberatung | parallel ab sofort |
 | **M5 Pilot Raum 1** | 4 Wochen echter Betrieb in einem Raum, eine Ärztin / ein Arzt; Kalender-Adapter je nach Software | echte Kennzahlen | Ärzt:in will weitermachen; stille Fehler ≤ 1 % laut Stichprobe | 4 Wochen Betrieb |
 | **M6 Leistungen** | Regelsatz für die 10 häufigsten Behandlungen mit der Praxis, Regel-Tests, Freigabe-UI für Leistungen | Leistungsvorschläge | ≥ 90 % der Positionen ohne Korrektur | 2–3 Wochen + Praxiszeit |
 | **M7 Alle Räume + Lernen** | Rollout 2–3 Räume, beide Ärzt:innen; Vokabular- und Stilbausteine mit Freigabe | Normalbetrieb | Rückfragen pro Behandlung sinken über 4 Wochen | 2–3 Wochen |
 | **M8 Übergabe automatisch** | Hersteller-Schnittstelle, Importordner oder Desktop-Agent | kein Kopieren mehr | abhängig von Software | offen |
 
-**Bis Pilotstart (M5) also realistisch 3–4 Monate**, wenn M0 gut ausgeht und Gate R parallel läuft. Gate R ist der wahrscheinlichste Engpass, nicht der Code.
+**Technisch pilotbereit (Ende M4) in etwa 2,5–3 Monaten**, wenn M0 gut ausgeht. **Ob der Pilot dann starten kann, entscheidet Gate R, nicht der Code.**
+
+**Zum Anwalt „als Letztes" (Q5):** Für den Code stimmt das, für den Zeitplan nicht. Ohne DSFA, geprüften Einwilligungstext und Zweckbestimmung dürfen keine echten Patient:innen aufgenommen werden, auch nicht „nur zum Testen". Eine Prüfung durch Anwalt oder Datenschutzberatung dauert erfahrungsgemäß einige Wochen (Schätzung). Wer erst nach M4 anfängt, wartet dann mit fertiger Software. Vorschlag:
+- **Bis M0:** nichts beauftragen, aber eine Kanzlei bzw. Datenschutzberatung aussuchen.
+- **Während M2:** beauftragen. Dann gibt es diesen Plan, ein Datenflussdiagramm und einen Entwurf des Einwilligungstexts; die Prüfung geht schneller und kostet weniger.
+- **Vor M0:** nur eine kurze schriftliche Einwilligung der Mitarbeitenden, die bei den Rollenspielen sprechen (Vorlage liefern wir). Rollenspiele ohne echte Patient:innen brauchen kein Gate R.
+
+**Zeitplan bei Start Mitte Dezember (Vorschlag):**
+
+| Zeitraum | Was |
+|---|---|
+| bis Weihnachten | M0 vorbereiten: Aufnahme-Ablauf, Rollenspiel-Drehbücher, Mitarbeiter-Einwilligung; Apple-Developer-Konto anlegen |
+| erste Jännerhälfte | M0-Tag in der Praxis, danach Auswertung; Server kaufen |
+| Mitte Jänner bis Anfang Februar | M1 Pipeline-Prototyp |
+| Februar | M2 Server-Gerüst; Anwalt / Datenschutzberatung beauftragen |
+| Ende Februar bis Mitte März | M3 Aufnahme live |
+| Mitte März bis Anfang April | M4 Freigabe-Durchlauf |
+| ab April | M5 Pilot, sobald Gate R durch ist |
 
 **Was wir in M0 und M1 bewusst nicht bauen:** keine Apps, keine Datenbank, keine Auth. Warum: Wenn die Erkennung nicht reicht, wäre all das umsonst.
 
@@ -1282,11 +1312,11 @@ Aufwand in Wochen ist grob geschätzt und hängt stark von Alex' verfügbarer Ze
 
 | Nr. | Frage | Warum sie den Plan ändert |
 |---|---|---|
-| **Q1** | Welche Ordinationssoftware läuft in der Praxis (Name, Version, auf welchen Rechnern)? Ein Blick in „Über …" reicht. Gibt es einen Kontakt beim Hersteller? (alt F10) | Bestimmt Kalender-Adapter und Übergabe komplett, und ob Einwilligungen dort oder in Chairside liegen. Ohne Antwort bauen wir Kalender manuell und Übergabe per Kopieren. |
-| **Q2** | Sind beide Ärzt:innen bereit, an einem halben bis ganzen Tag 15–20 gespielte Behandlungen im echten Raum aufzunehmen (Alex oder Personal als Patient:in)? Wann? | Ohne diese Aufnahmen gibt es kein M0 und kein Golden Set; echte Patient:innen dürfen wir vor Gate R nicht aufnehmen. |
-| **Q3** | Ist der Mac mini schon gekauft (RAM, SSD)? Und welcher Mac ist Alex' Entwicklungsrechner (Chip, RAM)? | Mit weniger als 32 GB auf Alex' Mac läuft das Sprachmodell dort nicht; dann muss M1 direkt auf dem Mac mini passieren. SSD < 1 TB wird knapp. |
-| **Q4** | Wie viele Stunden pro Woche kann Alex realistisch investieren? Gibt es einen Wunschtermin für den Pilotstart? | Die Meilenstein-Dauer in Abschnitt 14 ist darauf aufgebaut (Annahme 15 h/Woche). |
-| **Q5** | Wann wird ein Anwalt / eine Datenschutzberatung beauftragt, und wer zahlt? Dürfen wir Rollenspiel-Aufnahmen von Mitarbeitenden für Tests nutzen (Einwilligung der Mitarbeitenden)? (alt F18) | Gate R ist der wahrscheinlichste Engpass. Auch Rollenspiele sind Stimmaufnahmen echter Menschen. |
+| **Q1** | *Alex 6.12.: weiß er nicht.* Bitte den Onkel oder die Assistenz am Praxisrechner unter „Hilfe/Über …" nachsehen lassen, oder auf einer Rechnung bzw. dem Wartungsvertrag. Welche Ordinationssoftware läuft in der Praxis (Name, Version, auf welchen Rechnern)? Ein Blick in „Über …" reicht. Gibt es einen Kontakt beim Hersteller? (alt F10) | Bestimmt Kalender-Adapter und Übergabe komplett, und ob Einwilligungen dort oder in Chairside liegen. **Folge:** Bis zur Antwort bauen wir Kalender manuell (Adapter `manuell`) und Übergabe per Kopieren; beides braucht es ohnehin als Rückfallebene, es geht also keine Arbeit verloren. Spätestens für M4 sollten wir es wissen. |
+| **Q2** | *Alex 6.12.: tendenziell möglich.* Nächster Schritt: Termin festlegen (Vorschlag erste Jännerhälfte, ein Nachmittag ohne Patient:innen). Sind beide Ärzt:innen bereit, an einem halben bis ganzen Tag 15–20 gespielte Behandlungen im echten Raum aufzunehmen (Alex oder Personal als Patient:in)? Wann? | Ohne diese Aufnahmen gibt es kein M0 und kein Golden Set; echte Patient:innen dürfen wir vor Gate R nicht aufnehmen. |
+| **Q3** | *Alex 6.12.: Server noch nicht gekauft* → Empfehlung in 13.1, Kauf nach M0. **Noch offen:** Welcher Mac ist Alex' Entwicklungsrechner (Chip, RAM)? | Mit weniger als 32 GB auf Alex' Mac läuft das Sprachmodell dort nicht; dann muss M1 direkt auf dem Server passieren. |
+| **Q4** | *Alex 6.12.: viele Stunden* → Zeitplan in Abschnitt 14 auf 30–40 h/Woche umgestellt. **Noch offen:** Gibt es einen Wunschtermin für den Pilotstart? | Ein fester Termin würde zeigen, ob Gate R früher angestoßen werden muss. |
+| **Q5** | *Alex 6.12.: Anwalt kommt als Letztes* → Gegenvorschlag in Abschnitt 14: aussuchen bis M0, beauftragen während M2. Wann wird ein Anwalt / eine Datenschutzberatung beauftragt, und wer zahlt? Dürfen wir Rollenspiel-Aufnahmen von Mitarbeitenden für Tests nutzen (Einwilligung der Mitarbeitenden)? (alt F18) | Gate R ist der wahrscheinlichste Engpass. Auch Rollenspiele sind Stimmaufnahmen echter Menschen. |
 
 **Priorität 2: ändert Design oder Umfang**
 
@@ -1327,3 +1357,4 @@ Aufwand in Wochen ist grob geschätzt und hängt stark von Alex' verfügbarer Ze
 - Qwen3.6-35B-A3B: https://rits.shanghai.nyu.edu/ai/qwen3-6-35b-a3b-alibaba-open-sources-a-frontier-class-agentic-coder/
 - Ollama strukturierte Ausgabe: https://docs.ollama.com/capabilities/structured-outputs
 - DJI Mic 2 FAQ (Stereo-Modus, interne Aufnahme): https://dji.com/mic-2/faq
+- Mac mini und Mac Studio 2026, Konfigurationen und Preise: https://daringfireball.net/2026/08/configurations_and_pricing_for_new_mac_minis_and_mac_studios und https://macrumors.com/2026/08/25/mac-studio-mac-mini-tidbits
