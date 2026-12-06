@@ -1,6 +1,6 @@
 # Chairside – Backend-Plan (Umsetzungsebene)
 
-Stand: 6. Dezember 2026 · Rev. 3.1 (mit Alex' Antworten auf Q1–Q5) · Status: Entwurf zur Diskussion, baut auf Rev. 2 (PR #2) auf
+Stand: 6. Dezember 2026 · Rev. 3.2 (mit Alex' Antworten auf Q1–Q5 und Testrechnern) · Status: Entwurf zur Diskussion, baut auf Rev. 2 (PR #2) auf
 
 > **Hinweis Recht:** Alle Aussagen zu DSGVO, MDR, AI Act, Dokumentationspflichten und Aufbewahrungsfristen sind technische Annahmen, keine Rechtsberatung. Sie müssen von einer Fachanwältin bzw. einem Fachanwalt für Medizin- und Datenschutzrecht geprüft werden, **bevor echte Patientendaten verarbeitet werden**.
 
@@ -1195,6 +1195,27 @@ Tabelle `qualitaet` (Abschnitt 3), pro Behandlung nach der Freigabe befüllt. Da
 - 2 externe SSDs für Sicherungen im Wechsel.
 - WLAN: Wenn möglich eigene SSID/VLAN für iPads und Server, getrennt vom Gäste-WLAN. Mindestens: Gäste-WLAN darf den Server nicht erreichen (Q10).
 
+### 13.1a Alex' eigene Rechner zum Testen vor dem offiziellen Start
+
+Stand 6.12.: MacBook Pro 14" M5 (Basis) und ein Laptop mit RTX 3080 und 16 GB Arbeitsspeicher. Das MacBook Pro M5 gibt es laut Apple nur mit **mindestens 16 GB** (16, 24 oder 32 GB, Bandbreite 153 GB/s); die vermuteten 8 GB stimmen wahrscheinlich nicht. Nachsehen unter Apple-Menü → „Über diesen Mac". Die Tabelle geht von 16 GB aus.
+
+| Aufgabe | MacBook Pro M5, 16 GB | Laptop RTX 3080, 16 GB RAM | Server (nach M0) |
+|---|---|---|---|
+| Server-Code, API, Datenbank, Tests, Xcode/Apps | ✓ gut | nur Python-Teil (kein Xcode) | – |
+| M0: Spracherkennung vergleichen (Whisper turbo, deutsche Turbo-Variante) | ✓ gut über MLX, ca. 2–3 GB | ✓ gut über `faster-whisper` (CUDA) | ✓ |
+| M0: Voxtral Mini (3 B) | ✓ in 4- oder 8-bit | ✓ wenn die Karte 16 GB Grafikspeicher hat; mit 8 GB nur 4-bit | ✓ |
+| M0: Voxtral Small (24 B) | ✗ zu groß | ✗ zu groß | ✓ |
+| Sprecher (pyannote, Stimmprofil) | ✓ auf CPU | ✓ | ✓ |
+| Sprachmodell für die Extraktion in Zielgröße (Qwen-MoE ~35 B, 20+ GB) | ✗ passt nicht | ✗ passt nicht (auch nicht mit Auslagern in 16 GB RAM) | ✓ |
+| Kleines Sprachmodell (ca. 4–8 B, 4-bit, 3–5 GB) | ✓ läuft | ✓ läuft | – |
+| 3 Räume gleichzeitig, Lasttest | ✗ | ✗ | ✓ |
+
+**Was das für den Ablauf heißt:**
+- **M0 geht komplett auf den eigenen Rechnern** (außer Voxtral Small). Das ist der wichtigste Test, und dafür muss nichts gekauft werden.
+- **M1 lässt sich vorbereiten, aber nicht abschließen.** Mit einem kleinen Qwen-Modell (4–8 B) können wir den ganzen Code bauen: Prompt, Schema, Normalisierung, Prüfregeln V1–V14, Eval-Harness. Die **Qualität** der Extraktion sagt ein kleines Modell aber nicht voraus; es macht deutlich mehr Fehler als das Zielmodell. Die Abnahme von M1 (stille Fehler, Rückfragen, Laufzeit) braucht den Server. Deshalb bleibt es dabei: Server direkt nach M0 kaufen.
+- Der Laptop mit RTX 3080 ist nützlich, um den Linux/NVIDIA-Pfad (`faster-whisper`) offen zu halten und ASR-Vergleiche parallel laufen zu lassen. Als Server taugt er nicht (zu wenig Speicher, Laptop im Dauerbetrieb).
+- **Keine Cloud als Ersatz**, auch nicht für Tests: Rollenspiel-Aufnahmen sind Stimmen echter Mitarbeitender.
+
 ### 13.2 Installation
 
 `ops/install.sh` (idempotent):
@@ -1314,7 +1335,7 @@ Aufwand in Wochen ist grob geschätzt. **Annahme nach Alex' Antwort (Q4: „viel
 |---|---|---|
 | **Q1** | *Alex 6.12.: weiß er nicht.* Bitte den Onkel oder die Assistenz am Praxisrechner unter „Hilfe/Über …" nachsehen lassen, oder auf einer Rechnung bzw. dem Wartungsvertrag. Welche Ordinationssoftware läuft in der Praxis (Name, Version, auf welchen Rechnern)? Ein Blick in „Über …" reicht. Gibt es einen Kontakt beim Hersteller? (alt F10) | Bestimmt Kalender-Adapter und Übergabe komplett, und ob Einwilligungen dort oder in Chairside liegen. **Folge:** Bis zur Antwort bauen wir Kalender manuell (Adapter `manuell`) und Übergabe per Kopieren; beides braucht es ohnehin als Rückfallebene, es geht also keine Arbeit verloren. Spätestens für M4 sollten wir es wissen. |
 | **Q2** | *Alex 6.12.: tendenziell möglich.* Nächster Schritt: Termin festlegen (Vorschlag erste Jännerhälfte, ein Nachmittag ohne Patient:innen). Sind beide Ärzt:innen bereit, an einem halben bis ganzen Tag 15–20 gespielte Behandlungen im echten Raum aufzunehmen (Alex oder Personal als Patient:in)? Wann? | Ohne diese Aufnahmen gibt es kein M0 und kein Golden Set; echte Patient:innen dürfen wir vor Gate R nicht aufnehmen. |
-| **Q3** | *Alex 6.12.: Server noch nicht gekauft* → Empfehlung in 13.1, Kauf nach M0. **Noch offen:** Welcher Mac ist Alex' Entwicklungsrechner (Chip, RAM)? | Mit weniger als 32 GB auf Alex' Mac läuft das Sprachmodell dort nicht; dann muss M1 direkt auf dem Server passieren. |
+| ~~Q3~~ | *Alex 6.12.:* Server noch nicht gekauft → Empfehlung in 13.1, Kauf nach M0. Eigene Rechner: MacBook Pro M5 (Basis, laut Apple mind. 16 GB) und Laptop mit RTX 3080 / 16 GB RAM → 13.1a. | M0 geht auf den eigenen Rechnern; M1 braucht für die Abnahme den Server. |
 | **Q4** | *Alex 6.12.: viele Stunden* → Zeitplan in Abschnitt 14 auf 30–40 h/Woche umgestellt. **Noch offen:** Gibt es einen Wunschtermin für den Pilotstart? | Ein fester Termin würde zeigen, ob Gate R früher angestoßen werden muss. |
 | **Q5** | *Alex 6.12.: Anwalt kommt als Letztes* → Gegenvorschlag in Abschnitt 14: aussuchen bis M0, beauftragen während M2. Wann wird ein Anwalt / eine Datenschutzberatung beauftragt, und wer zahlt? Dürfen wir Rollenspiel-Aufnahmen von Mitarbeitenden für Tests nutzen (Einwilligung der Mitarbeitenden)? (alt F18) | Gate R ist der wahrscheinlichste Engpass. Auch Rollenspiele sind Stimmaufnahmen echter Menschen. |
 
@@ -1358,3 +1379,4 @@ Aufwand in Wochen ist grob geschätzt. **Annahme nach Alex' Antwort (Q4: „viel
 - Ollama strukturierte Ausgabe: https://docs.ollama.com/capabilities/structured-outputs
 - DJI Mic 2 FAQ (Stereo-Modus, interne Aufnahme): https://dji.com/mic-2/faq
 - Mac mini und Mac Studio 2026, Konfigurationen und Preise: https://daringfireball.net/2026/08/configurations_and_pricing_for_new_mac_minis_and_mac_studios und https://macrumors.com/2026/08/25/mac-studio-mac-mini-tidbits
+- MacBook Pro 14" M5, technische Daten: https://support.apple.com/125405
