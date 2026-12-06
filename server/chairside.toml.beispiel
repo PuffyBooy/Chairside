@@ -1,0 +1,26 @@
+# Kopieren nach server/chairside.toml und anpassen. Alles, was hier fehlt, hat einen Standardwert
+# (siehe chairside/config.py). Die Datei ist in .gitignore, weil sie pro Rechner verschieden ist.
+
+[asr]
+# Mac: "mlx-whisper" oder "mlx-whisper-german"; Laptop mit NVIDIA: "faster-whisper"
+modell = "mlx-whisper"
+
+[llm]
+# Kleines Testmodell. Bei 16 GB RAM: qwen3.5:9b, bei 8 GB: qwen3.5:4b.
+# Auf dem Server später das Zielmodell, z. B. "ollama:qwen3.6:35b" (Plan 6.6).
+modell = "ollama:qwen3.5:9b"
+url = "http://127.0.0.1:11434"
+
+[vad]
+# "silero" braucht `uv sync --extra silero`, sonst wird automatisch "energie" verwendet
+verfahren = "silero"
+
+[kanal]
+# DJI Mic 2 im Stereo-Modus: Sender 1 = links, Sender 2 = rechts
+links = "arzt"
+rechts = "patient"
+dominanz_db = 6.0
+
+[pruefung]
+zitat_min_aehnlichkeit = 90.0
+belegdeckung_min = 0.6

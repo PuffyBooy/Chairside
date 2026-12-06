@@ -1,0 +1,347 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://chairside.local/schemas/eintrag.schema.json",
+  "title": "Chairside-Eintrag (Entwurf des Modells)",
+  "description": "Plan 6.7. Bewusst KEIN Feld für Diagnosevorschlag, Empfehlung, Prognose oder Risiko. Leistungen stehen nicht im Modell-Schema.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "anlass",
+    "anamnese_aenderungen",
+    "befunde",
+    "therapie",
+    "aufklaerung",
+    "folgetermin",
+    "nicht_zuordenbar"
+  ],
+  "$defs": {
+    "beleg": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "abschnitt",
+        "zitat"
+      ],
+      "properties": {
+        "abschnitt": {
+          "type": "string",
+          "pattern": "^a-[0-9]{4}$"
+        },
+        "zitat": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    }
+  },
+  "properties": {
+    "schema_version": {
+      "const": "1.0"
+    },
+    "anlass": {
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "text",
+            "belege"
+          ],
+          "properties": {
+            "text": {
+              "type": "string"
+            },
+            "belege": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/beleg"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "anamnese_aenderungen": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "text",
+          "belege"
+        ],
+        "properties": {
+          "text": {
+            "type": "string"
+          },
+          "belege": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/beleg"
+            }
+          }
+        }
+      }
+    },
+    "befunde": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "zahn_fdi",
+          "flaechen",
+          "beschreibung",
+          "belege"
+        ],
+        "properties": {
+          "zahn_fdi": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^([1-4][1-8]|[5-8][1-5])$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "flaechen": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "M",
+                "O",
+                "I",
+                "D",
+                "B",
+                "L"
+              ]
+            },
+            "uniqueItems": true
+          },
+          "beschreibung": {
+            "type": "string"
+          },
+          "belege": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/beleg"
+            }
+          }
+        }
+      }
+    },
+    "therapie": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "typ",
+          "zahn_fdi",
+          "flaechen",
+          "material",
+          "anaesthesie",
+          "beschreibung",
+          "belege"
+        ],
+        "properties": {
+          "typ": {
+            "type": "string",
+            "enum": [
+              "fuellung",
+              "extraktion",
+              "wurzelbehandlung",
+              "pzr",
+              "abdruck",
+              "krone_praep",
+              "kontrolle",
+              "roentgen",
+              "anaesthesie",
+              "provisorium",
+              "sonstiges"
+            ]
+          },
+          "zahn_fdi": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^([1-4][1-8]|[5-8][1-5])$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "flaechen": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "M",
+                "O",
+                "I",
+                "D",
+                "B",
+                "L"
+              ]
+            },
+            "uniqueItems": true
+          },
+          "material": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "anaesthesie": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "art",
+                  "praeparat",
+                  "menge"
+                ],
+                "properties": {
+                  "art": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "enum": [
+                      "Leitung",
+                      "Infiltration",
+                      "Oberflaeche",
+                      null
+                    ]
+                  },
+                  "praeparat": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "menge": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          "beschreibung": {
+            "type": "string"
+          },
+          "belege": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/beleg"
+            }
+          }
+        }
+      }
+    },
+    "aufklaerung": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "thema",
+          "inhalt",
+          "patient_reaktion",
+          "belege"
+        ],
+        "properties": {
+          "thema": {
+            "type": "string"
+          },
+          "inhalt": {
+            "type": "string"
+          },
+          "patient_reaktion": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "belege": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/beleg"
+            }
+          }
+        }
+      }
+    },
+    "folgetermin": {
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "wann",
+            "zweck",
+            "belege"
+          ],
+          "properties": {
+            "wann": {
+              "type": "string"
+            },
+            "zweck": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "belege": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/beleg"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "nicht_zuordenbar": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "abschnitt",
+          "zitat",
+          "grund"
+        ],
+        "properties": {
+          "abschnitt": {
+            "type": "string"
+          },
+          "zitat": {
+            "type": "string"
+          },
+          "grund": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

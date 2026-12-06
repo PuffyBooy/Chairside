@@ -1,0 +1,107 @@
+# PLATZHALTER-Regelsatz. Positionsnummern und Bedingungen sind erfunden und dienen nur dazu,
+# die Regel-Engine zu testen. Der echte Regelsatz entsteht in M6 mit der Praxis (Plan Q17).
+id: R-FUELLUNG-1F
+version: 1
+beschreibung: Einflächige Kompositfüllung (Platzhalter)
+wenn:
+  therapie.typ: fuellung
+  therapie.material: [Komposit, komposit]
+  anzahl(therapie.flaechen): 1
+dann:
+  - position: POS-0001
+    anzahl: 1
+    je: zahn
+ausschluesse: [gleiche_position_gleicher_zahn_gleicher_tag]
+hinweis_fuer_freigabe: "Füllung {zahn_fdi} {flaechen}"
+tests:
+  - eingabe: {therapie: [{typ: fuellung, zahn_fdi: "36", flaechen: [O], material: Komposit}]}
+    erwartet: [POS-0001]
+  - eingabe: {therapie: [{typ: fuellung, zahn_fdi: "36", flaechen: [M, O], material: Komposit}]}
+    erwartet: []
+---
+id: R-FUELLUNG-2F
+version: 1
+beschreibung: Zweiflächige Kompositfüllung (Platzhalter)
+wenn:
+  therapie.typ: fuellung
+  therapie.material: [Komposit, komposit]
+  anzahl(therapie.flaechen): 2
+dann:
+  - position: POS-0002
+    anzahl: 1
+    je: zahn
+ausschluesse: [gleiche_position_gleicher_zahn_gleicher_tag]
+hinweis_fuer_freigabe: "Füllung {zahn_fdi} {flaechen}"
+tests:
+  - eingabe: {therapie: [{typ: fuellung, zahn_fdi: "36", flaechen: [M, O], material: Komposit}]}
+    erwartet: [POS-0002]
+  - eingabe: {therapie: [{typ: fuellung, zahn_fdi: "36", flaechen: [M, O], material: Komposit},
+                         {typ: fuellung, zahn_fdi: "36", flaechen: [M, O], material: Komposit}]}
+    erwartet: [POS-0002]
+---
+id: R-FUELLUNG-3F
+version: 1
+beschreibung: Dreiflächige Kompositfüllung (Platzhalter)
+wenn:
+  therapie.typ: fuellung
+  therapie.material: [Komposit, komposit]
+  anzahl(therapie.flaechen): 3
+dann:
+  - position: POS-0003
+    anzahl: 1
+    je: zahn
+ausschluesse: [gleiche_position_gleicher_zahn_gleicher_tag]
+hinweis_fuer_freigabe: "Füllung {zahn_fdi} {flaechen}"
+tests:
+  - eingabe: {therapie: [{typ: fuellung, zahn_fdi: "26", flaechen: [M, O, D], material: Komposit}]}
+    erwartet: [POS-0003]
+---
+id: R-ANAESTHESIE
+version: 1
+beschreibung: Lokalanästhesie (Platzhalter)
+wenn:
+  oder:
+    - therapie.typ: anaesthesie
+    - vorhanden(therapie.anaesthesie): true
+dann:
+  - position: POS-0010
+    anzahl: 1
+    je: zahn
+ausschluesse: [gleiche_position_gleicher_zahn_gleicher_tag]
+hinweis_fuer_freigabe: "Anästhesie {zahn_fdi}"
+tests:
+  - eingabe: {therapie: [{typ: fuellung, zahn_fdi: "36", flaechen: [O], material: Komposit,
+                          anaesthesie: {art: Leitung, praeparat: "[Platzhalter]", menge: null}}]}
+    erwartet: [POS-0010]
+  - eingabe: {therapie: [{typ: fuellung, zahn_fdi: "36", flaechen: [O], material: Komposit, anaesthesie: null}]}
+    erwartet: []
+---
+id: R-EXTRAKTION
+version: 1
+beschreibung: Extraktion (Platzhalter)
+wenn:
+  therapie.typ: extraktion
+dann:
+  - position: POS-0020
+    anzahl: 1
+    je: zahn
+ausschluesse: [gleiche_position_gleicher_zahn_gleicher_tag]
+hinweis_fuer_freigabe: "Extraktion {zahn_fdi}"
+tests:
+  - eingabe: {therapie: [{typ: extraktion, zahn_fdi: "48", flaechen: []}]}
+    erwartet: [POS-0020]
+---
+id: R-KONTROLLE
+version: 1
+beschreibung: Kontrolle (Platzhalter)
+wenn:
+  therapie.typ: kontrolle
+dann:
+  - position: POS-0030
+    anzahl: 1
+    je: behandlung
+ausschluesse: [gleiche_position_gleicher_zahn_gleicher_tag]
+hinweis_fuer_freigabe: "Kontrolle"
+tests:
+  - eingabe: {therapie: [{typ: kontrolle, zahn_fdi: null, flaechen: []}]}
+    erwartet: [POS-0030]

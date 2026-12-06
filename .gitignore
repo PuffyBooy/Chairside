@@ -6,3 +6,22 @@
 
 # macOS
 .DS_Store
+
+# Chairside: Aufnahmen, Golden Set und Ergebnisse NIE ins Repo (Stimmen echter Menschen)
+daten/
+ausgabe/
+**/_ergebnisse/
+*.wav
+*.flac
+*.m4a
+*.aiff
+server/chairside.toml
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.hypothesis/

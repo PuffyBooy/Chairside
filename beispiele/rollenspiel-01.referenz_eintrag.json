@@ -1,0 +1,18 @@
+{
+  "schema_version": "1.0",
+  "anlass": {"text": "Schmerzen unten links seit einer Woche, kälteempfindlich", "belege": []},
+  "anamnese_aenderungen": [{"text": "neues Blutdruckmittel seit zwei Monaten (Platzhalter A)", "belege": []}],
+  "befunde": [
+    {"zahn_fdi": "36", "flaechen": ["M", "O"], "beschreibung": "Füllung undicht, Karies mesial-okklusal, Kälte positiv, vital", "belege": []}
+  ],
+  "therapie": [
+    {"typ": "fuellung", "zahn_fdi": "36", "flaechen": ["M", "O"], "material": "Komposit",
+     "anaesthesie": {"art": "Leitung", "praeparat": "Platzhalter B", "menge": "1 Karpule"},
+     "beschreibung": "Füllung erneuert", "belege": []}
+  ],
+  "aufklaerung": [
+    {"thema": "Füllung", "inhalt": "vorübergehende Empfindlichkeit, bei tiefer Karies später evtl. Wurzelbehandlung", "patient_reaktion": "einverstanden", "belege": []}
+  ],
+  "folgetermin": {"wann": "in 3–4 Wochen", "zweck": "Kontrolle", "belege": []},
+  "nicht_zuordenbar": []
+}
