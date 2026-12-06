@@ -88,6 +88,10 @@ class BenutzerAnfrage(BaseModel):
     pin: str
 
 
+class EinstellungenAnfrage(BaseModel):
+    nach_aufnahme: str = Field(description="sofort | spaeter")
+
+
 class PinAnfrage(BaseModel):
     pin: str
 
@@ -280,10 +284,25 @@ def erzeuge_app(k: Kern, ca_fingerabdruck: str | None = None, server_adresse: st
 
     @app.get(PREFIX + "/ich", tags=["Anmeldung"])
     def ich(kk: K, s: S) -> dict[str, Any]:
-        b = kk.conn.execute("SELECT anzeigename FROM benutzer WHERE id = ?", (s.benutzer_id,)).fetchone()
+        b = kk.conn.execute(
+            "SELECT anzeigename, nach_aufnahme FROM benutzer WHERE id = ?", (s.benutzer_id,)
+        ).fetchone()
         return {"benutzer_id": s.benutzer_id, "kuerzel": s.kuerzel, "anzeigename": b["anzeigename"],
                 "rollen": s.rollen, "geraet_id": s.geraet_id, "geraet_typ": s.geraet_typ, "raum_id": s.raum_id,
-                "methode": s.methode}  # fmt: skip
+                "methode": s.methode, "einstellungen": {"nach_aufnahme": b["nach_aufnahme"]}}  # fmt: skip
+
+    @app.put(PREFIX + "/ich/einstellungen", tags=["Anmeldung"])
+    def einstellungen(a: EinstellungenAnfrage, kk: K, s: S) -> dict[str, Any]:
+        """Eigene Einstellungen. `nach_aufnahme`: gleich im Raum freigeben (`sofort`) oder später am Mac."""
+        if a.nach_aufnahme not in ("sofort", "spaeter"):
+            raise Problem(422, "einstellung_ungueltig", "nach_aufnahme muss sofort oder spaeter sein")
+        with Transaktion(kk.conn):
+            kk.conn.execute(
+                "UPDATE benutzer SET nach_aufnahme = ? WHERE id = ?", (a.nach_aufnahme, s.benutzer_id)
+            )
+            audit.schreibe(kk.conn, kk.uhr, s.benutzer_id, "einstellung_geaendert", "benutzer", s.benutzer_id,
+                           {"nach": a.nach_aufnahme}, geraet_id=s.geraet_id)  # fmt: skip
+        return ich(kk, s)
 
     # ── Verwaltung (Admin) ───────────────────────────────────────────────
     @app.get(PREFIX + "/benutzer", tags=["Admin"])

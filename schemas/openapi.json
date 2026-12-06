@@ -393,6 +393,68 @@
         }
       }
     },
+    "/api/v1/ich/einstellungen": {
+      "put": {
+        "tags": [
+          "Anmeldung"
+        ],
+        "summary": "Einstellungen",
+        "description": "Eigene Einstellungen. `nach_aufnahme`: gleich im Raum freigeben (`sofort`) oder später am Mac.",
+        "operationId": "einstellungen_api_v1_ich_einstellungen_put",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EinstellungenAnfrage"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Einstellungen Api V1 Ich Einstellungen Put"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/benutzer": {
       "get": {
         "tags": [
@@ -3254,6 +3316,20 @@
           "geraet_id"
         ],
         "title": "ChallengeAnfrage"
+      },
+      "EinstellungenAnfrage": {
+        "properties": {
+          "nach_aufnahme": {
+            "type": "string",
+            "title": "Nach Aufnahme",
+            "description": "sofort | spaeter"
+          }
+        },
+        "type": "object",
+        "required": [
+          "nach_aufnahme"
+        ],
+        "title": "EinstellungenAnfrage"
       },
       "EinwilligungAnfrage": {
         "properties": {

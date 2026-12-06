@@ -1,4 +1,4 @@
-# Apps starten (Etappe 1: Gerüst, Anmeldung, Freigabe am Mac)
+# Apps starten (Etappe 1 + 2: Anmeldung, Freigabe, Aufnahme an den Raumgeräten)
 
 Stand: 6. Dezember 2026. Native SwiftUI-Apps für Mac (Zentrale, Stil „Klar“) und iPad (Behandlungsraum, Stil „Apple-Standard“), siehe [DESIGN.md](../DESIGN.md). Sie sprechen die REST-API aus [phase2-start.md](phase2-start.md) an.
 
@@ -11,14 +11,19 @@ Stand: 6. Dezember 2026. Native SwiftUI-Apps für Mac (Zentrale, Stil „Klar“
 - **Mac, Seitenleiste** mit allen Bereichen aus DESIGN.md. Gebaut sind **Freigaben** und **Einstellungen**, der Rest zeigt „noch nicht gebaut“.
 - **Mac, Freigaben**: Filter (Offen, Mit Rückfrage, Heute freigegeben), Liste, Eintrag mit Rückfragen als gelber Block mit Zitat und Zeitstempel, Antwortknöpfe, Felder mit Zitat darunter, Stelle nachhören (nur Ärzt:in), Leistungen streichen, Freigabe mit Touch ID oder PIN, Kartei-Text kopieren, „Eingefügt“ bestätigen (danach löscht der Server das Audio).
 - **Regeln, wie besprochen**: Nur die behandelnde Ärztin / der behandelnde Arzt beantwortet Rückfragen und gibt frei, keine Vertretung. Assistenz sieht den Entwurf, aber kein Transkript, und kann nach der Freigabe kopieren und bestätigen. Der Server erzwingt das ohnehin, die App zeigt es nur an.
-- **iPad**: Kopplung, Anmeldung mit Avataren und Zifferntasten, Tagesplan „Heute“ des Raums (Jetzt, Später, Erledigt). Der Knopf „Aufnahme starten“ ist da, aber noch ohne Funktion.
+- **Raumgeräte (Etappe 2)**: Jeder Behandlungsraum hat entweder ein iPad oder einen iMac, nie beides. Beide können dasselbe: Tagesplan des Raums, Aufnahme, Rückfragen beantworten, Text bearbeiten, Leistungen streichen, freigeben.
+  - **iPad**: Tagesplan „Heute“ (Jetzt, Später, Erledigt), Aufnahme mit Zeit, Pegel beider Sender, Pause/Beenden (je 96 pt), danach Prüfen mit großen Antwortknöpfen (64 pt) und Freigabe mit PIN (am iPad immer PIN, Plan 8.5).
+  - **iMac im Raum** („Raum-Mac“): Wird der Mac beim Koppeln einem Raum zugeordnet, erscheint oben in der Seitenleiste **Behandlungsraum** mit demselben Ablauf im Stil „Klar“. Freigabe mit Touch ID oder PIN.
+  - **Aufnahme**: Mikrofon wird auf 16 kHz, Stereo, 16 Bit gebracht und jede Sekunde als Block an `/ws/aufnahme` geschickt. Ein Block bleibt in der App, bis der Server ihn bestätigt. Fällt das WLAN aus, nimmt die App weiter auf und schickt alles nach. Pause hält das Mikrofon an. „Verwerfen“ (nur die behandelnde Ärztin / der Arzt) löscht die Aufnahme am Server.
+  - **Nach der Aufnahme**: Jede Ärztin / jeder Arzt stellt einmal ein (Einstellungen), was nach dem Stopp passiert: **gleich am Raumgerät prüfen und freigeben** oder **speichern, später am Mac**. Gilt auf allen Geräten. Ein erledigter Termin lässt sich im Tagesplan jederzeit wieder öffnen.
+- **Text bearbeiten**: Anlass, Anamnese, Befund, Therapie, Aufklärung und Folgetermin lassen sich direkt ändern (`PATCH …/entwurf`). Zahn und Flächen laufen weiter über Rückfragen, damit die Leistungsregeln greifen.
 - **Einstellungen (Mac)**: Praxisname, Ort, Akzentfarbe mit Prüfung, Gerätedaten, Touch ID entfernen, Gerät entkoppeln.
 
 ## Was noch fehlt (nächste Etappen)
 
-- **iPad-Aufnahme** mit DJI Mic 2 (Stereo), Live-Streaming über `/ws/aufnahme`, Pegel, Pause/Beenden.
 - **Mac: Kalender** (manuelle Termine, Räume als Spalten), **Patientenakte**, Patient:innen anlegen, Einwilligung erfassen.
-- **Entwurf bearbeiten** (Text eines Feldes ändern über `PATCH …/entwurf`). Jetzt geht nur: Rückfragen beantworten, „Nicht dokumentieren“, Leistungen streichen.
+- **Mikrofon wählen** in der App (jetzt: das Standard-Eingabegerät des Systems) und „Sender vertauscht“ (`PUT …/kanaele`).
+- **App-Sperre**: Der Tagesplan fragt alle 15 s beim Server nach, das hält die PIN-Sitzung offen. Das iPad sperrt sich also nicht von selbst nach 15 min. Braucht eine eigene Sperre in der App (z. B. nach 5 min ohne Berührung, außer während der Aufnahme).
 - **Praxis-Darstellung vom Server**: Es gibt noch keinen Endpunkt dafür. Bis dahin stellt man Name, Ort und Farbe an jedem Mac in den Einstellungen ein; das iPad zeigt die Standardfarbe.
 - **QR-Code scannen** am iPad, Ereignisse per WebSocket statt Abfrage alle 5 s, Logo als Bild.
 
@@ -60,9 +65,12 @@ uv run chairside server vorfuehrung --url https://localhost:8443 --code <CODE> -
 Kopplungscodes für die Apps (jeder gilt 10 Minuten, einmal):
 
 ```bash
-uv run chairside server kopplungscode --kuerzel ADMIN                       # für die Mac-App
+uv run chairside server kopplungscode --kuerzel ADMIN                       # für die Mac-App (Zentrale)
 uv run chairside server kopplungscode --kuerzel ADMIN --ipad-raum "Raum 1"  # für die iPad-App
+uv run chairside server kopplungscode --kuerzel ADMIN --mac-raum "Raum 1"   # für einen iMac im Raum (statt iPad)
 ```
+
+Ein Raum hat entweder ein iPad oder einen iMac. Zum Ausprobieren am selben Mac reicht ein zweiter Code mit `--mac-raum` nicht, weil die App pro Mac nur eine Kopplung kennt: In den Einstellungen „Gerät entkoppeln“ und neu koppeln.
 
 Der Befehl zeigt auch den **Fingerabdruck der Praxis-CA**, den die App beim Koppeln braucht.
 
@@ -80,6 +88,16 @@ Signierung: Ohne Apple-Entwicklerkonto signiert Xcode „lokal“. Das reicht am
 - **Simulator**: Schema **ChairsideiPad**, Ziel z. B. *iPad Pro 13-inch*, ⌘R. Der Simulator erreicht den Server auf demselben Mac unter `https://localhost:8443`. Code mit `--ipad-raum "Raum 1"` (siehe oben). Der Tagesplan zeigt die Termine, die die Vorführung angelegt hat.
 - **Echtes iPad**: braucht ein Apple-Entwicklerkonto (kostenlos geht für 7 Tage) und dass Mac und iPad im selben WLAN sind. Server-Adresse dann `https://<dein-mac>.local:8443`.
 
+## Aufnahme ausprobieren
+
+1. Termin anlegen, der jetzt läuft (die Vorführung legt welche an; Einwilligung muss vorhanden sein).
+2. Am iPad (oder Raum-Mac) den Termin antippen, **Aufnahme starten**. Beim ersten Mal fragt das System nach dem Mikrofon.
+3. DJI Mic 2: Empfänger per USB-C ans iPad / an den Mac, beide Sender einschalten, Empfänger auf **Stereo** stellen (Sender 1 = links = Ärzt:in, Sender 2 = rechts = Patient:in). Die Pegel zeigen, ob beide ankommen. Steht „Beide Kanäle gleich“, liefert der Empfänger Mono oder ein Sender fehlt.
+4. Am Mac muss der Empfänger unter *Systemeinstellungen → Ton → Eingabe* gewählt sein.
+5. **Beenden**: Der Rest geht an den Server, danach je nach Einstellung gleich zum Eintrag oder zurück zum Tagesplan.
+
+Nur Rollenspiele aufnehmen, keine echten Patient:innen.
+
 ## Was ungeprüft ist
 
 Ich habe keinen Mac und kein Xcode. Deshalb ehrlich:
@@ -88,4 +106,6 @@ Ich habe keinen Mac und kein Xcode. Deshalb ehrlich:
 - **Noch nie gegen den echten Server gelaufen**: Kopplung, Signaturen (Format laut Tests gleich wie am Server), Zertifikats-Pinning, Touch ID, Freigabe.
 - **Touch ID und Secure Enclave** hängen an der Signierung (siehe oben). Mit lokaler Signierung fällt die App auf den Schlüsselbund zurück; das ist zum Ausprobieren in Ordnung, im Betrieb nicht.
 - **Touch ID an geteilten Macs**: Touch ID kennt alle Finger, die im macOS-Benutzerkonto hinterlegt sind. Teilen sich mehrere Personen ein macOS-Konto, kann jeder dieser Finger einen Touch-ID-Schlüssel in Chairside freigeben. Im Betrieb also: ein macOS-Konto pro Ärzt:in am Raum-Mac, oder Freigabe nur mit PIN. Das muss im Pilot entschieden werden.
+- **Aufnahme**: Nie mit echtem Mikrofon gelaufen. Ungeprüft sind vor allem: ob der DJI-Empfänger am iPad wirklich als Stereo-Eingang mit 2 Kanälen kommt (wenn nicht: beide Kanäle gleich, Hinweis erscheint), Umwandlung auf 16 kHz, Ab- und Anstecken des Empfängers während der Aufnahme, Anruf oder Sperrbildschirm am iPad, WLAN-Abbruch mit Wiederverbinden. Das Blockformat selbst ist gegen dieselben Prüfwerte getestet wie am Server.
+- **Sitzung während der Aufnahme**: Die Aufnahme läuft mit eigenem Token und braucht keine Anmeldung. Ist die PIN-Sitzung nach dem Stopp abgelaufen, kommt die Anmeldung; danach den Termin unter „Erledigt“ öffnen.
 - **Aussehen**: nach den Mockups gebaut, aber nicht mit Screenshots verglichen. Abstände und Größen werden nach dem ersten Start sicher nachgezogen.

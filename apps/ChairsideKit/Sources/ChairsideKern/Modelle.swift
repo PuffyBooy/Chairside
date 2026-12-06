@@ -58,6 +58,7 @@ public struct Ich: Codable, Equatable, Sendable {
     public let geraetTyp: String
     public let raumId: String?
     public let methode: String?
+    public let einstellungen: Einstellungen?
 
     public var istArzt: Bool { rollen.contains("arzt") }
     public var istAssistenz: Bool { rollen.contains("assistenz") }
@@ -71,6 +72,26 @@ public struct Ich: Codable, Equatable, Sendable {
         if istAdmin { return "Admin" }
         return ""
     }
+}
+
+/// Einstellungen einer Person (`PUT /ich/einstellungen`).
+public struct Einstellungen: Codable, Equatable, Sendable {
+    /// Was nach dem Stopp der Aufnahme passiert.
+    public enum NachAufnahme: String, Codable, Sendable, CaseIterable {
+        /// Gleich am Gerät im Raum Rückfragen beantworten und freigeben.
+        case sofort
+        /// Speichern, später am Mac prüfen und freigeben.
+        case spaeter
+    }
+
+    public var nachAufnahme: NachAufnahme
+
+    public init(nachAufnahme: NachAufnahme) { self.nachAufnahme = nachAufnahme }
+}
+
+public extension Ich {
+    /// Standard, wenn der Server (noch) nichts liefert: gleich im Raum prüfen.
+    var nachAufnahme: Einstellungen.NachAufnahme { einstellungen?.nachAufnahme ?? .sofort }
 }
 
 struct AnmeldeAntwort: Decodable {
@@ -160,6 +181,20 @@ public struct Behandlung: Codable, Identifiable, Hashable, Sendable {
     public let asrFehler: String?
 
     public var zustand: Behandlungsstatus { Behandlungsstatus(roh: status) }
+}
+
+/// Antwort auf `POST /behandlungen`: Status und das Aufnahme-Token (gilt nur für dieses Gerät und diese Behandlung).
+public struct AngelegteBehandlung: Decodable, Sendable {
+    public let behandlung: Behandlung
+    public let aufnahmeToken: String
+
+    public init(from decoder: Decoder) throws {
+        behandlung = try Behandlung(from: decoder)
+        let c = try decoder.container(keyedBy: Schluessel.self)
+        aufnahmeToken = try c.decode(String.self, forKey: .aufnahmeToken)
+    }
+
+    enum Schluessel: String, CodingKey { case aufnahmeToken }
 }
 
 // MARK: - Entwurf (server/chairside/schemas/eintrag.schema.json)
