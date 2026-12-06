@@ -1,3 +1,4 @@
+import ChairsideKern
 import SwiftUI
 
 /// Pegel der beiden Sender (DJI Mic 2: Kanal links = Ärzt:in, rechts = Patient:in).
