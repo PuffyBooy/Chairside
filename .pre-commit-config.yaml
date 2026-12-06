@@ -1,0 +1,65 @@
+# Commit-Checks. Einrichten: scripts/setup-mac.sh (oder: uv run --project server pre-commit install
+#   --hook-type pre-commit --hook-type pre-push). Alle Dateien prüfen: uv run --project server pre-commit run --all-files
+# Dieselben Prüfungen laufen auf GitHub (Workflow "checks"), ein Umgehen mit --no-verify fällt dort auf.
+exclude: ^(\.claude/|\.impeccable/)
+
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v5.0.0
+    hooks:
+      - id: check-added-large-files
+        args: [--maxkb=1024]
+      - id: check-merge-conflict
+      - id: check-yaml
+        args: [--allow-multiple-documents]
+      - id: check-toml
+      - id: check-json
+      - id: detect-private-key
+      - id: end-of-file-fixer
+      - id: trailing-whitespace
+        args: [--markdown-linebreak-ext=md]
+      - id: mixed-line-ending
+        args: [--fix=lf]
+
+  - repo: https://github.com/shellcheck-py/shellcheck-py
+    rev: v0.10.0.1
+    hooks:
+      - id: shellcheck
+
+  - repo: local
+    hooks:
+      # Datenschutz: Aufnahmen, Golden Set und Ergebnisse dürfen nie ins Repo
+      - id: keine-aufnahmen
+        name: keine Aufnahmen oder Patientendaten im Repo
+        language: fail
+        entry: "Audio- oder Datendateien gehören nicht ins Repo (siehe eval/README.md):"
+        files: (?i)(\.(wav|flac|m4a|aiff?|mp3|caf|ogg|opus)$|^daten/|^ausgabe/|/_ergebnisse/)
+      - id: ruff
+        name: ruff (Fehler)
+        language: system
+        entry: uv run --project server ruff check --fix
+        types: [python]
+      - id: ruff-format
+        name: ruff (Format)
+        language: system
+        entry: uv run --project server ruff format
+        types: [python]
+      - id: mypy
+        name: mypy (strict)
+        language: system
+        entry: bash -c 'cd server && uv run mypy'
+        files: ^server/.*\.py$
+        pass_filenames: false
+      - id: regeln
+        name: Leistungsregeln (Testfälle)
+        language: system
+        entry: bash -c 'cd server && uv run chairside regeln'
+        files: ^server/chairside/regeln/
+        pass_filenames: false
+      - id: pytest
+        name: Tests (vor dem Push)
+        language: system
+        entry: bash -c 'cd server && uv run pytest -q'
+        files: ^(server/|beispiele/)
+        pass_filenames: false
+        stages: [pre-push]
