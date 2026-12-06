@@ -543,3 +543,14 @@ def test_openapi_datei_aktuell(tmp_path: Path) -> None:
     assert main(["server", "openapi", "--aus", str(ziel)]) == 0
     gespeichert = Path(__file__).resolve().parents[2] / "schemas" / "openapi.json"
     assert json.loads(ziel.read_text(encoding="utf-8")) == json.loads(gespeichert.read_text(encoding="utf-8"))
+
+
+def test_einstellung_nach_aufnahme(praxis: Praxis) -> None:
+    """Pro Person: gleich im Raum freigeben oder später am Mac. Standard: sofort."""
+    assert praxis.mac.get("/ich")["einstellungen"] == {"nach_aufnahme": "sofort"}
+    antwort = praxis.mac.anfrage("PUT", "/ich/einstellungen", json={"nach_aufnahme": "spaeter"})
+    assert antwort["einstellungen"]["nach_aufnahme"] == "spaeter"
+    assert praxis.mac.get("/ich")["einstellungen"]["nach_aufnahme"] == "spaeter"
+    with pytest.raises(ApiFehler) as e:
+        praxis.mac.anfrage("PUT", "/ich/einstellungen", json={"nach_aufnahme": "irgendwann"})
+    assert e.value.code == "einstellung_ungueltig"

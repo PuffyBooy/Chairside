@@ -1,112 +1,118 @@
 import AppKit
-import AVFoundation
 import ChairsideKern
 import ChairsideUI
 import SwiftUI
 
-/// Rechte Seite von „Freigaben“: Rückfragen oben, Felder mit Zitat, unten die Freigabe.
+/// Ein Eintrag zum Prüfen: Rückfragen oben, Felder mit Zitat, unten die Freigabe.
+/// Wird in „Freigaben“ (Zentrale) und am Raum-Mac direkt nach der Aufnahme verwendet.
 struct EintragAnsicht: View {
-    @Bindable var modell: FreigabenModell
-    @Environment(\.praxis) private var praxis
+    let eintrag: EintragModell
     @State private var nachhoeren = Nachhoeren()
     @State private var pinFreigabe = false
     @State private var kopiert = false
-
-    private var d: FreigabenModell.Detail? { modell.detail }
+    @State private var bearbeitet: BearbeitbaresFeld?
 
     var body: some View {
-        if let d {
-            VStack(spacing: 0) {
-                kopf(d)
-                Divider()
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 16) {
-                        hinweise(d)
-                        ForEach(d.rueckfragen.filter { !$0.beantwortet }) { r in
-                            RueckfrageBlock(rueckfrage: r, darfAntworten: modell.istEigene(d.behandlung) && d.behandlung.zustand.aenderbar,
-                                            behandler: modell.behandler(fuer: d.behandlung), modell: modell, nachhoeren: nachhoeren)
-                        }
-                        if let e = d.entwurf {
-                            felder(e, behandlung: d.behandlung)
-                        }
-                        if d.behandlung.zustand.wartetAufEinfuegen || d.behandlung.zustand.erledigt, let k = d.kartei {
-                            karteiVorschau(k)
-                        }
-                        let beantwortet = d.rueckfragen.filter(\.beantwortet)
-                        if !beantwortet.isEmpty {
-                            DisclosureGroup("Beantwortete Rückfragen (\(beantwortet.count))") {
-                                VStack(alignment: .leading, spacing: 8) {
-                                    ForEach(beantwortet) { r in
-                                        HStack(alignment: .firstTextBaseline) {
-                                            Text(r.frage)
-                                            Spacer()
-                                            Text(antwortText(r)).foregroundStyle(Farbe.textGedaempft)
-                                        }
-                                        .font(.callout)
-                                    }
-                                }
-                                .padding(.top, 8)
-                            }
-                            .foregroundStyle(Farbe.textGedaempft)
-                        }
+        VStack(spacing: 0) {
+            kopf
+            Divider()
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    hinweise
+                    FehlerText(eintrag.fehler ?? nachhoeren.fehler)
+                    ForEach(eintrag.offeneRueckfragen) { r in
+                        RueckfrageBlock(rueckfrage: r, eintrag: eintrag, nachhoeren: nachhoeren)
                     }
-                    .padding(24)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                    if let e = eintrag.entwurf {
+                        felder(e)
+                    }
+                    if let z = eintrag.zustand, z.wartetAufEinfuegen || z.erledigt, eintrag.kartei != nil {
+                        karteiVorschau(eintrag.karteiText)
+                    }
+                    if !eintrag.beantworteteRueckfragen.isEmpty {
+                        DisclosureGroup("Beantwortete Rückfragen (\(eintrag.beantworteteRueckfragen.count))") {
+                            VStack(alignment: .leading, spacing: 8) {
+                                ForEach(eintrag.beantworteteRueckfragen) { r in
+                                    HStack(alignment: .firstTextBaseline) {
+                                        Text(r.frage)
+                                        Spacer()
+                                        Text(r.antwortText).foregroundStyle(Farbe.textGedaempft)
+                                    }
+                                    .font(.callout)
+                                }
+                            }
+                            .padding(.top, 8)
+                        }
+                        .foregroundStyle(Farbe.textGedaempft)
+                    }
                 }
-                Divider()
-                fuss(d)
+                .padding(24)
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .background(RoundedRectangle(cornerRadius: Radius.karte).fill(Farbe.flaeche))
-            .overlay(RoundedRectangle(cornerRadius: Radius.karte).strokeBorder(Farbe.linie))
-            .clipShape(RoundedRectangle(cornerRadius: Radius.karte))
-            .sheet(isPresented: $pinFreigabe) {
-                PINFreigabe(name: modell.name(fuer: d.behandlung)) { pin in
-                    Task { await modell.freigeben(pin: pin) }
-                }
-            }
-            .onChange(of: d.behandlung.id) { _, _ in
-                kopiert = false
-                nachhoeren.stopp()
+            Divider()
+            fuss
+        }
+        .background(RoundedRectangle(cornerRadius: Radius.karte).fill(Farbe.flaeche))
+        .overlay(RoundedRectangle(cornerRadius: Radius.karte).strokeBorder(Farbe.linie))
+        .clipShape(RoundedRectangle(cornerRadius: Radius.karte))
+        .sheet(isPresented: $pinFreigabe) {
+            PINFreigabe(name: eintrag.kontext.patientName) { pin in
+                Task { await eintrag.freigeben(pin: pin) }
             }
         }
+        .sheet(item: $bearbeitet) { feld in
+            TextBearbeiten(feld: feld) { neu in
+                Task { await eintrag.bearbeiten(feld, neuerText: neu) }
+            }
+        }
+        .onChange(of: eintrag.id) { _, _ in
+            kopiert = false
+            nachhoeren.stopp()
+        }
+        .onDisappear { nachhoeren.stopp() }
     }
 
     // MARK: Kopf
 
-    private func kopf(_ d: FreigabenModell.Detail) -> some View {
-        let b = d.behandlung
-        let zeit = Zeit.lies(b.statusSeit).map { "\(Zeit.datum($0)), \(Zeit.uhrzeit($0))" }
-        let zeile = [zeit, Zeit.minuten(ms: b.dauerMs), praxis.raumname(modell.raum(fuer: b)), modell.behandler(fuer: b)]
+    private var kopf: some View {
+        let b = eintrag.behandlung
+        let zeit = b.flatMap { Zeit.lies($0.statusSeit) }.map { "\(Zeit.datum($0)), \(Zeit.uhrzeit($0))" }
+        let zeile = [zeit, b.flatMap { Zeit.minuten(ms: $0.dauerMs) }, eintrag.kontext.raumName, eintrag.kontext.behandlerName]
             .compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
         return HStack(alignment: .center) {
             VStack(alignment: .leading, spacing: 4) {
-                Text(modell.name(fuer: b)).font(.title3.weight(.semibold))
+                Text(eintrag.kontext.patientName).font(.title3.weight(.semibold))
                 Text(zeile).foregroundStyle(Farbe.textGedaempft)
             }
             Spacer()
-            StatusBadge(status: b.zustand, offeneRueckfragen: b.offeneRueckfragen, gross: true)
+            if let b {
+                StatusBadge(status: b.zustand, offeneRueckfragen: b.offeneRueckfragen, gross: true)
+            }
         }
         .padding(.horizontal, 24)
         .padding(.vertical, 18)
     }
 
-    @ViewBuilder private func hinweise(_ d: FreigabenModell.Detail) -> some View {
-        let b = d.behandlung
-        if b.zustand.inArbeit {
-            HStack(spacing: 10) {
-                ProgressView().controlSize(.small)
-                Text("Der Entwurf wird erstellt. Das dauert meist unter einer Minute.")
+    @ViewBuilder private var hinweise: some View {
+        if let b = eintrag.behandlung {
+            if b.zustand.inArbeit || b.zustand == .aufnahme {
+                HStack(spacing: 10) {
+                    ProgressView().controlSize(.small)
+                    Text("Der Entwurf wird erstellt. Das dauert meist unter einer Minute.")
+                }
+                .foregroundStyle(Farbe.textGedaempft)
             }
-            .foregroundStyle(Farbe.textGedaempft)
-        }
-        if let asr = b.asrFehler {
-            infoBlock("Spracherkennung hängt (\(asr)). Der Server versucht es weiter.", art: .offen)
-        }
-        if b.inhalteGeloescht {
-            infoBlock("Die Inhalte dieser Behandlung sind gelöscht (Löschfrist).", art: .neutral)
-        }
-        if let h = d.entwurf?.hinweis ?? b.hinweis {
-            infoBlock(h, art: .info)
+            if let asr = b.asrFehler {
+                infoBlock("Spracherkennung hängt (\(asr)). Der Server versucht es weiter.", art: .offen)
+            }
+            if b.inhalteGeloescht {
+                infoBlock("Die Inhalte dieser Behandlung sind gelöscht (Löschfrist).", art: .neutral)
+            }
+            if let h = eintrag.entwurf?.hinweis ?? b.hinweis {
+                infoBlock(h, art: .info)
+            }
+        } else {
+            ProgressView().frame(maxWidth: .infinity)
         }
     }
 
@@ -120,52 +126,24 @@ struct EintragAnsicht: View {
 
     // MARK: Felder
 
-    private struct Zeile: Identifiable {
-        let id = UUID()
-        let text: String
-        let belege: [Beleg]
-    }
-
-    private func zahn(_ fdi: String?, _ flaechen: [String]) -> String {
-        [fdi ?? "Zahn ?", flaechen.joined()].filter { !$0.isEmpty }.joined(separator: " ")
-    }
-
-    private func felder(_ e: Entwurf, behandlung: Behandlung) -> some View {
-        let i = e.inhalt
-        var reihen: [(String, [Zeile])] = []
-        if let a = i.anlass { reihen.append(("Anlass", [Zeile(text: a.text, belege: a.belege)])) }
-        if !i.anamneseAenderungen.isEmpty {
-            reihen.append(("Anamnese", i.anamneseAenderungen.map { Zeile(text: $0.text, belege: $0.belege) }))
-        }
-        if !i.befunde.isEmpty {
-            reihen.append(("Befund", i.befunde.map { Zeile(text: "\(zahn($0.zahnFdi, $0.flaechen)) · \($0.beschreibung)", belege: $0.belege) }))
-        }
-        if !i.therapie.isEmpty {
-            reihen.append(("Therapie", i.therapie.map { t in
-                var teile = ["\(zahn(t.zahnFdi, t.flaechen)) \(t.beschreibung)"]
-                if let m = t.material { teile.append(m) }
-                if let an = t.anaesthesie {
-                    teile.append((["Anästhesie"] + [an.art, an.praeparat, an.menge].compactMap { $0 }).joined(separator: " "))
-                }
-                return Zeile(text: teile.joined(separator: " · "), belege: t.belege)
-            }))
-        }
-        if !i.aufklaerung.isEmpty {
-            reihen.append(("Aufklärung", i.aufklaerung.map { a in
-                Zeile(text: "\(a.thema): \(a.inhalt)" + (a.patientReaktion.map { ", \($0)" } ?? ""), belege: a.belege)
-            }))
-        }
-        if let f = i.folgetermin {
-            reihen.append(("Folgetermin", [Zeile(text: [f.wann, f.zweck].compactMap { $0 }.joined(separator: " · "), belege: f.belege)]))
-        }
-
+    private func felder(_ e: Entwurf) -> some View {
+        let zeilen = e.inhalt.anzeige
+        let titel = zeilen.reduce(into: [String]()) { if !$0.contains($1.titel) { $0.append($1.titel) } }
         return VStack(alignment: .leading, spacing: 0) {
-            ForEach(Array(reihen.enumerated()), id: \.offset) { _, reihe in
-                feldReihe(reihe.0) {
+            ForEach(titel, id: \.self) { t in
+                feldReihe(t) {
                     VStack(alignment: .leading, spacing: 10) {
-                        ForEach(reihe.1) { z in
+                        ForEach(zeilen.filter { $0.titel == t }) { z in
                             VStack(alignment: .leading, spacing: 3) {
-                                Text(z.text)
+                                HStack(alignment: .firstTextBaseline) {
+                                    Text(z.text)
+                                    Spacer(minLength: 8)
+                                    if let f = z.feld, eintrag.darfBearbeiten {
+                                        Button("Bearbeiten") { bearbeitet = f }
+                                            .buttonStyle(.link)
+                                            .disabled(eintrag.aktionLaeuft)
+                                    }
+                                }
                                 ForEach(Array(z.belege.enumerated()), id: \.offset) { _, beleg in
                                     zitatZeile(beleg.zitat, zeit: nil, abschnitt: beleg.abschnitt)
                                 }
@@ -174,7 +152,7 @@ struct EintragAnsicht: View {
                     }
                 }
             }
-            feldReihe("Leistungen") { leistungen(e, behandlung: behandlung) }
+            feldReihe("Leistungen") { leistungen(e) }
         }
     }
 
@@ -194,16 +172,15 @@ struct EintragAnsicht: View {
             Text("„\(zitat)“" + (zeit.map { " · bei \($0)" } ?? ""))
                 .italic()
                 .foregroundStyle(Farbe.textGedaempft)
-            if modell.nachhoerenMoeglich {
-                NachhoerKnopf(abschnitt: abschnitt, nachhoeren: nachhoeren, modell: modell)
+            if eintrag.nachhoerenMoeglich {
+                NachhoerKnopf(abschnitt: abschnitt, nachhoeren: nachhoeren, eintrag: eintrag)
             }
         }
         .font(.callout)
     }
 
-    private func leistungen(_ e: Entwurf, behandlung: Behandlung) -> some View {
-        let darf = modell.istEigene(behandlung) && behandlung.zustand.aenderbar
-        return VStack(alignment: .leading, spacing: 6) {
+    private func leistungen(_ e: Entwurf) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
             if e.leistungen.isEmpty {
                 Text("Keine").foregroundStyle(Farbe.textGedaempft)
             }
@@ -215,22 +192,22 @@ struct EintragAnsicht: View {
                         .foregroundStyle(l.gestrichen ? Farbe.textBlass : Farbe.text)
                     if l.regelId != nil { StatusBadge("nach Regel", art: .neutral) }
                     Spacer()
-                    if darf {
+                    if eintrag.darfBearbeiten {
                         Button(l.gestrichen ? "Wieder aufnehmen" : "Streichen") {
-                            Task { await modell.leistungUmschalten(l) }
+                            Task { await eintrag.leistungUmschalten(l) }
                         }
                         .buttonStyle(.link)
-                        .disabled(modell.aktionLaeuft)
+                        .disabled(eintrag.aktionLaeuft)
                     }
                 }
             }
         }
     }
 
-    private func karteiVorschau(_ k: KarteiText) -> some View {
+    private func karteiVorschau(_ text: String) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Kartei-Text").font(.headline)
-            Text(k.text)
+            Text(text)
                 .font(.callout.monospaced())
                 .textSelection(.enabled)
                 .padding(12)
@@ -240,62 +217,55 @@ struct EintragAnsicht: View {
         }
     }
 
-    private func antwortText(_ r: Rueckfrage) -> String {
-        switch r.antwortArt {
-        case "nicht_dokumentieren": return "Nicht dokumentiert"
-        case "bestaetigt": return "Bestätigt"
-        default: return r.antwort ?? "Beantwortet"
-        }
-    }
-
     // MARK: Fuß
 
-    @ViewBuilder private func fuss(_ d: FreigabenModell.Detail) -> some View {
-        let b = d.behandlung
-        let eigene = modell.istEigene(b)
+    private var behandlerText: String {
+        eintrag.kontext.behandlerName.ifEmpty("die behandelnde Ärztin / der behandelnde Arzt")
+    }
+
+    @ViewBuilder private var fuss: some View {
         HStack(spacing: 12) {
-            switch b.zustand {
-            case .rueckfragen:
-                Text(b.offeneRueckfragen == 1 ? "Freigabe möglich, sobald die Rückfrage beantwortet ist."
+            switch eintrag.zustand {
+            case .rueckfragen?:
+                Text(eintrag.offeneRueckfragen.count == 1 ? "Freigabe möglich, sobald die Rückfrage beantwortet ist."
                     : "Freigabe möglich, sobald alle Rückfragen beantwortet sind.")
                     .foregroundStyle(Farbe.textGedaempft)
                 Spacer()
                 freigabeKnopf(aktiv: false)
-            case .bereit where eigene:
+            case .bereit? where eintrag.istEigene:
                 Text("Alles beantwortet. Mit der Freigabe unterschreibst du diesen Stand.").foregroundStyle(Farbe.textGedaempft)
                 Spacer()
-                if modell.touchID != nil {
+                if eintrag.touchID != nil {
                     Button("Mit PIN") { pinFreigabe = true }.buttonStyle(SekundaerKnopfStil())
                 }
-                freigabeKnopf(aktiv: !modell.aktionLaeuft)
-            case .bereit:
-                Text("Nur \(modell.behandler(fuer: b).ifEmpty("die behandelnde Ärztin / der behandelnde Arzt")) kann freigeben.")
-                    .foregroundStyle(Farbe.textGedaempft)
+                freigabeKnopf(aktiv: eintrag.darfFreigeben && !eintrag.aktionLaeuft)
+            case .bereit?:
+                Text("Nur \(behandlerText) kann freigeben.").foregroundStyle(Farbe.textGedaempft)
                 Spacer()
-            case .freigegeben, .uebergabe, .uebergabeFehler:
+            case .freigegeben?, .uebergabe?, .uebergabeFehler?:
                 Text(kopiert ? "Kopiert. In die Ordinationssoftware einfügen, dann bestätigen."
                     : "Freigegeben. Jetzt den Kartei-Text in die Ordinationssoftware einfügen.")
                     .foregroundStyle(Farbe.textGedaempft)
                 Spacer()
                 Button {
-                    kopieren(d.kartei?.text ?? d.entwurf?.karteiText ?? "")
+                    kopieren(eintrag.karteiText)
                 } label: {
                     Label(kopiert ? "Kopiert" : "Kartei-Text kopieren", systemImage: kopiert ? "checkmark" : "doc.on.doc")
                 }
                 .buttonStyle(SekundaerKnopfStil())
                 .keyboardShortcut("c", modifiers: [.command, .shift])
-                Button("Eingefügt") { Task { await modell.eingefuegtBestaetigen() } }
+                Button("Eingefügt") { Task { await eintrag.eingefuegtBestaetigen() } }
                     .buttonStyle(PrimaerKnopfStil())
-                    .disabled(modell.aktionLaeuft)
+                    .disabled(eintrag.aktionLaeuft)
                     .help("Bestätigt die Übergabe. Danach wird das Audio gelöscht.")
-            case .uebertragen, .abgeschlossen:
+            case .uebertragen?, .abgeschlossen?:
                 Text("Übergeben. Das Audio ist gelöscht.").foregroundStyle(Farbe.textGedaempft)
                 Spacer()
             default:
                 Text("Noch nicht bereit zur Freigabe.").foregroundStyle(Farbe.textGedaempft)
                 Spacer()
             }
-            if modell.aktionLaeuft { ProgressView().controlSize(.small) }
+            if eintrag.aktionLaeuft { ProgressView().controlSize(.small) }
         }
         .padding(.horizontal, 24)
         .padding(.vertical, 16)
@@ -303,15 +273,15 @@ struct EintragAnsicht: View {
     }
 
     private func freigabeKnopf(aktiv: Bool) -> some View {
-        Button {
-            if modell.touchID != nil {
-                Task { await modell.freigeben() }
+        let touch = eintrag.touchID != nil
+        return Button {
+            if touch {
+                Task { await eintrag.freigeben() }
             } else {
                 pinFreigabe = true
             }
         } label: {
-            Label(modell.touchID != nil ? "Mit Touch ID freigeben" : "Mit PIN freigeben",
-                  systemImage: modell.touchID != nil ? "touchid" : "lock")
+            Label(touch ? "Mit Touch ID freigeben" : "Mit PIN freigeben", systemImage: touch ? "touchid" : "lock")
         }
         .buttonStyle(PrimaerKnopfStil())
         .disabled(!aktiv)
@@ -331,9 +301,7 @@ struct EintragAnsicht: View {
 /// Konkrete Antworten zuerst, dann „Anderer Zahn“, „Nicht dokumentieren“.
 private struct RueckfrageBlock: View {
     let rueckfrage: Rueckfrage
-    let darfAntworten: Bool
-    let behandler: String
-    let modell: FreigabenModell
+    let eintrag: EintragModell
     let nachhoeren: Nachhoeren
 
     @State private var freitext = ""
@@ -354,17 +322,17 @@ private struct RueckfrageBlock: View {
                 HStack(spacing: 6) {
                     Text("„\(z.zitat)“" + (z.zeit.map { " · bei \($0)" } ?? ""))
                         .italic()
-                    if modell.nachhoerenMoeglich {
-                        NachhoerKnopf(abschnitt: z.abschnitt, nachhoeren: nachhoeren, modell: modell)
+                    if eintrag.nachhoerenMoeglich {
+                        NachhoerKnopf(abschnitt: z.abschnitt, nachhoeren: nachhoeren, eintrag: eintrag)
                     }
                 }
                 .foregroundStyle(art.vordergrund.opacity(0.9))
             }
 
-            if darfAntworten {
+            if eintrag.darfBearbeiten {
                 antworten
             } else {
-                Text("Nur \(behandler.ifEmpty("die behandelnde Ärztin / der behandelnde Arzt")) kann Rückfragen beantworten.")
+                Text("Nur \(eintrag.kontext.behandlerName.ifEmpty("die behandelnde Ärztin / der behandelnde Arzt")) kann Rückfragen beantworten.")
                     .font(.callout)
                     .foregroundStyle(art.vordergrund)
             }
@@ -378,20 +346,20 @@ private struct RueckfrageBlock: View {
     @ViewBuilder private var antworten: some View {
         HStack(spacing: 8) {
             ForEach(rueckfrage.knoepfe, id: \.self) { k in
-                knopf(k) { await modell.beantworten(rueckfrage, art: .vorschlag, wert: k) }
+                knopf(k) { await eintrag.beantworten(rueckfrage, art: .vorschlag, wert: k) }
             }
             if rueckfrage.erlaubtFreitext {
                 Button(rueckfrage.freitextBeschriftung) { freitextOffen.toggle() }
                     .buttonStyle(SekundaerKnopfStil())
             } else {
-                knopf("Ja, stimmt so") { await modell.beantworten(rueckfrage, art: .bestaetigt) }
+                knopf("Ja, stimmt so") { await eintrag.beantworten(rueckfrage, art: .bestaetigt) }
             }
-            knopf("Nicht dokumentieren") { await modell.beantworten(rueckfrage, art: .nichtDokumentieren) }
+            knopf("Nicht dokumentieren") { await eintrag.beantworten(rueckfrage, art: .nichtDokumentieren) }
         }
-        .disabled(modell.aktionLaeuft)
+        .disabled(eintrag.aktionLaeuft)
         if freitextOffen {
             HStack(spacing: 8) {
-                TextField(rueckfrage.typ == "zahn_unklar" ? "Zahn nach FDI, z. B. 36" : "Flächen, z. B. MOD", text: $freitext)
+                TextField(rueckfrage.freitextPlatzhalter, text: $freitext)
                     .textFieldStyle(.roundedBorder)
                     .frame(width: 220)
                     .onSubmit { senden() }
@@ -402,7 +370,7 @@ private struct RueckfrageBlock: View {
         }
     }
 
-    private func knopf(_ titel: String, aktion: @escaping () async -> Void) -> some View {
+    private func knopf(_ titel: String, aktion: @escaping @MainActor () async -> Void) -> some View {
         Button(titel) { Task { await aktion() } }
             .buttonStyle(SekundaerKnopfStil())
     }
@@ -410,70 +378,44 @@ private struct RueckfrageBlock: View {
     private func senden() {
         let wert = freitext.trimmingCharacters(in: .whitespaces)
         guard !wert.isEmpty else { return }
-        Task { await modell.beantworten(rueckfrage, art: .freitext, wert: wert) }
+        Task { await eintrag.beantworten(rueckfrage, art: .freitext, wert: wert) }
     }
 }
 
-// MARK: - Nachhören
+// MARK: - Text bearbeiten
 
-/// Spielt einen Abschnitt des Gesprächs ab (5 s davor, 2 s danach). Nur Ärzt:innen, steht im Audit.
-@MainActor
-@Observable
-final class Nachhoeren {
-    private(set) var spielt: String?
-    private(set) var laedt: String?
-    @ObservationIgnored private var spieler: AVAudioPlayer?
-    var fehler: String?
-
-    func umschalten(_ abschnitt: String, laden: () async throws -> Data) async {
-        if spielt == abschnitt {
-            stopp()
-            return
-        }
-        stopp()
-        laedt = abschnitt
-        defer { laedt = nil }
-        do {
-            let daten = try await laden()
-            let s = try AVAudioPlayer(data: daten)
-            s.play()
-            spieler = s
-            spielt = abschnitt
-            let dauer = s.duration
-            Task { [weak self] in
-                try? await Task.sleep(for: .seconds(dauer + 0.2))
-                if self?.spielt == abschnitt { self?.stopp() }
-            }
-        } catch {
-            fehler = error.localizedDescription
-        }
-    }
-
-    func stopp() {
-        spieler?.stop()
-        spieler = nil
-        spielt = nil
-    }
-}
-
-private struct NachhoerKnopf: View {
-    let abschnitt: String
-    let nachhoeren: Nachhoeren
-    let modell: FreigabenModell
+private struct TextBearbeiten: View {
+    let feld: BearbeitbaresFeld
+    let speichern: (String) -> Void
+    @State private var text = ""
+    @Environment(\.dismiss) private var schliessen
 
     var body: some View {
-        Button {
-            Task { await nachhoeren.umschalten(abschnitt) { try await modell.audio(abschnitt: abschnitt) } }
-        } label: {
-            if nachhoeren.laedt == abschnitt {
-                ProgressView().controlSize(.mini)
-            } else {
-                Image(systemName: nachhoeren.spielt == abschnitt ? "stop.circle" : "play.circle")
+        VStack(alignment: .leading, spacing: 16) {
+            Text("\(feld.titel) bearbeiten").font(.title3.weight(.semibold))
+            ForEach(Array(feld.belege.enumerated()), id: \.offset) { _, b in
+                Text("„\(b.zitat)“").italic().foregroundStyle(Farbe.textGedaempft)
+            }
+            TextEditor(text: $text)
+                .font(.body)
+                .frame(minHeight: 120)
+                .padding(6)
+                .overlay(RoundedRectangle(cornerRadius: Radius.steuerelement).strokeBorder(Farbe.linie))
+            HStack {
+                Spacer()
+                Button("Abbrechen") { schliessen() }.buttonStyle(SekundaerKnopfStil())
+                Button("Speichern") {
+                    speichern(text)
+                    schliessen()
+                }
+                .buttonStyle(PrimaerKnopfStil())
+                .keyboardShortcut(.defaultAction)
+                .disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
         }
-        .buttonStyle(.plain)
-        .help("Diese Stelle anhören")
-        .accessibilityLabel(nachhoeren.spielt == abschnitt ? "Anhören beenden" : "Diese Stelle anhören")
+        .padding(24)
+        .frame(width: 520)
+        .onAppear { text = feld.text }
     }
 }
 

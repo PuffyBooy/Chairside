@@ -166,6 +166,14 @@ public final class AppZustand {
         TouchIDSchluessel.loeschen(kuerzel: k)
     }
 
+    // MARK: Einstellungen
+
+    /// „Nach der Aufnahme“: gleich am Raumgerät prüfen oder später am Mac. Gilt für die Person, auf allen Geräten.
+    public func nachAufnahmeSetzen(_ wert: Einstellungen.NachAufnahme) async throws {
+        guard let api else { throw nichtGekoppelt }
+        ich = try await api.einstellungenSetzen(Einstellungen(nachAufnahme: wert))
+    }
+
     public func abmelden() async {
         touchIDAngebotSchliessen()
         await api?.abmelden()

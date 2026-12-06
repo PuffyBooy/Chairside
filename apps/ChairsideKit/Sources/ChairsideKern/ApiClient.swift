@@ -186,6 +186,11 @@ public final class ApiClient: @unchecked Sendable {
 
     public func ich() async throws -> Ich { try await json("GET", "/ich") }
 
+    /// Eigene Einstellungen setzen. Antwort ist das aktualisierte `Ich`.
+    public func einstellungenSetzen(_ e: Einstellungen) async throws -> Ich {
+        try await json("PUT", "/ich/einstellungen", body: e)
+    }
+
     // MARK: Stammdaten
 
     public func raeume() async throws -> [Raum] { try await json("GET", "/raeume") }
@@ -204,6 +209,44 @@ public final class ApiClient: @unchecked Sendable {
         if let datum { abfrage["datum"] = datum }
         if let behandler { abfrage["behandler"] = behandler }
         return try await json("GET", "/behandlungen", abfrage: abfrage)
+    }
+
+    /// Behandlung zu einem Termin anlegen. Liefert das Aufnahme-Token für den WebSocket.
+    public func behandlungAnlegen(terminId: String) async throws -> AngelegteBehandlung {
+        struct A: Encodable { let terminId: String }
+        return try await json("POST", "/behandlungen", body: A(terminId: terminId))
+    }
+
+    /// Aufnahme über REST beenden, falls der WebSocket nicht mehr erreichbar ist.
+    public func stopp(_ id: String) async throws -> Behandlung {
+        try await json("POST", "/behandlungen/\(id)/stopp", idempotent: true)
+    }
+
+    /// Behandlung verwerfen (nur die eigene, vor der Freigabe). Löscht das Audio sofort.
+    public func abbrechen(_ id: String, grund: String) async throws {
+        struct A: Encodable { let grund: String }
+        _ = try await roh("POST", "/behandlungen/\(id)/abbrechen", body: try JSONCoding.encoder.encode(A(grund: grund)))
+    }
+
+    /// Text eines Feldes ändern (JSON-Patch). `version` ist die Entwurfsversion, die man gesehen hat.
+    public func entwurfAendern(_ id: String, version: Int, patch: [[String: String]]) async throws -> Entwurf {
+        let daten = try JSONSerialization.data(withJSONObject: patch)
+        let antwort = try await roh("PATCH", "/behandlungen/\(id)/entwurf", body: daten, ifMatch: version)
+        do {
+            return try JSONCoding.decoder.decode(Entwurf.self, from: antwort)
+        } catch {
+            throw ApiFehler(status: 0, code: "antwort_unerwartet", titel: "Antwort des Servers passt nicht zur App-Version.")
+        }
+    }
+
+    /// WebSocket für die Live-Aufnahme (gleiche Sitzung, also gleiches Zertifikats-Pinning).
+    public func aufnahmeSocket(behandlung: String, token: String) -> URLSessionWebSocketTask {
+        var k = URLComponents(url: basis.appendingPathComponent("ws/aufnahme/\(behandlung)"), resolvingAgainstBaseURL: false)!
+        k.scheme = basis.scheme == "https" ? "wss" : "ws"
+        k.queryItems = [URLQueryItem(name: "aufnahme_token", value: token)]
+        let task = session.webSocketTask(with: k.url!)
+        task.maximumMessageSize = 1 << 20
+        return task
     }
 
     public func behandlung(_ id: String) async throws -> Behandlung { try await json("GET", "/behandlungen/\(id)") }

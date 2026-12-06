@@ -163,3 +163,45 @@ final class ZeitTests: XCTestCase {
         XCTAssertNil(Zeit.minuten(ms: nil))
     }
 }
+
+final class LiveTests: XCTestCase {
+    func testCRC32WieZlib() {
+        XCTAssertEqual(CRC32.berechne(Data("123456789".utf8)), 0xCBF4_3926)
+    }
+
+    /// Byte-genau wie `baue_block(3, 48000, bytes(range(16)))` in server/chairside/live.py.
+    func testBlockWieServer() {
+        let block = LiveBlock.baue(seq: 3, startSample: 48000, pcm: Data(0 ..< 16))
+        let hex = block.map { String(format: "%02x", $0) }.joined()
+        XCTAssertEqual(hex, "435341310300000080bb0000000000000400000088e2cece000102030405060708090a0b0c0d0e0f")
+    }
+
+    func testNachrichten() {
+        XCTAssertEqual(LiveNachricht.lies(#"{"typ": "hallo", "naechste_seq": 5, "format": "x", "fehlt": [2, 3]}"#),
+                       .hallo(naechsteSeq: 5, fehlt: [2, 3]))
+        XCTAssertEqual(LiveNachricht.lies(#"{"typ": "ack", "bis_seq": 9}"#), .ack(bisSeq: 9))
+        XCTAssertEqual(LiveNachricht.lies(#"{"typ": "pegel", "L": -20.5, "R": -30, "clipping": false, "mono": true}"#),
+                       .pegel(links: -20.5, rechts: -30, uebersteuert: false, mono: true))
+        XCTAssertEqual(LiveNachricht.lies(#"{"typ": "fehlt", "seq": [1]}"#), .fehlt([1]))
+        XCTAssertEqual(LiveNachricht.lies(#"{"typ": "gestoppt"}"#), .gestoppt)
+        XCTAssertNil(LiveNachricht.lies("kaputt"))
+    }
+}
+
+final class BearbeitenTests: XCTestCase {
+    func testFelderUndPatch() throws {
+        let e = try JSONCoding.decoder.decode(Entwurf.self, from: Data(Beispiel.entwurf.utf8))
+        let felder = e.inhalt.bearbeitbareFelder
+        XCTAssertEqual(felder.map(\.pfad), ["/anlass/text", "/befunde/0/beschreibung", "/therapie/0/beschreibung", "/aufklaerung/0/inhalt"])
+        XCTAssertEqual(felder[1].titel, "Befund 36 MO")
+        XCTAssertEqual(felder[1].patch(neuerText: "neu"), [["op": "replace", "path": "/befunde/0/beschreibung", "value": "neu"]])
+    }
+
+    func testIchMitEinstellungen() throws {
+        let json = #"{"benutzer_id": "U1", "kuerzel": "DR-A", "anzeigename": "Dr. Platzhalter A", "rollen": ["arzt"], "geraet_id": "G1", "geraet_typ": "ipad", "raum_id": "R1", "methode": "pin", "einstellungen": {"nach_aufnahme": "spaeter"}}"#
+        let ich = try JSONCoding.decoder.decode(Ich.self, from: Data(json.utf8))
+        XCTAssertEqual(ich.nachAufnahme, .spaeter)
+        let ohne = json.replacingOccurrences(of: #", "einstellungen": {"nach_aufnahme": "spaeter"}"#, with: "")
+        XCTAssertEqual(try JSONCoding.decoder.decode(Ich.self, from: Data(ohne.utf8)).nachAufnahme, .sofort)
+    }
+}

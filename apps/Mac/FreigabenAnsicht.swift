@@ -11,7 +11,7 @@ struct FreigabenAnsicht: View {
         VStack(alignment: .leading, spacing: 20) {
             Seitenkopf(bereich: .freigaben,
                        untertitel: "Nur Ärzt:innen können freigeben. Danach geht der Eintrag in die Ordinationssoftware.",
-                       zusatz: modell.detail.map { modell.name(fuer: $0.behandlung) }) {
+                       zusatz: modell.eintrag?.kontext.patientName) {
                 suchfeld
             }
 
@@ -25,8 +25,8 @@ struct FreigabenAnsicht: View {
 
             HStack(alignment: .top, spacing: 20) {
                 liste.frame(width: 340)
-                if modell.detail != nil {
-                    EintragAnsicht(modell: modell)
+                if let e = modell.eintrag {
+                    EintragAnsicht(eintrag: e)
                 } else {
                     ContentUnavailableView(modell.gefiltert.isEmpty ? "Nichts offen" : "Eintrag wählen",
                                            systemImage: "checkmark.seal",

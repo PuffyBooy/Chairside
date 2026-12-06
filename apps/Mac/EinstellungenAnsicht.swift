@@ -9,12 +9,33 @@ struct EinstellungenAnsicht: View {
     @State private var hex = ""
     @State private var entkoppelnFragen = false
     @State private var touchIDDa = false
+    @State private var einstellungLaeuft = false
+    @State private var einstellungFehler: String?
 
     var body: some View {
         @Bindable var zustand = zustand
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
                 Seitenkopf(bereich: .einstellungen, untertitel: "Aussehen der Ordination und dieses Gerät.") { EmptyView() }
+
+                if zustand.ich?.istArzt == true {
+                    abschnitt("Nach der Aufnahme") {
+                        Form {
+                            Picker("Nach der Aufnahme", selection: nachAufnahme) {
+                                Text("Gleich am Gerät im Raum prüfen und freigeben").tag(Einstellungen.NachAufnahme.sofort)
+                                Text("Speichern, später am Mac prüfen").tag(Einstellungen.NachAufnahme.spaeter)
+                            }
+                            .pickerStyle(.radioGroup)
+                            .labelsHidden()
+                            .disabled(einstellungLaeuft)
+                            FehlerText(einstellungFehler)
+                        }
+                        .formStyle(.grouped)
+                        Text("Gilt für dich auf allen Geräten der Praxis (iPad oder iMac im Raum).")
+                            .font(.footnote)
+                            .foregroundStyle(Farbe.textGedaempft)
+                    }
+                }
 
                 abschnitt("Ordination") {
                     Form {
@@ -80,6 +101,24 @@ struct EinstellungenAnsicht: View {
             Text("Der Geräteschlüssel wird gelöscht. Danach braucht es einen neuen Kopplungscode. "
                 + "Am Server sollte das Gerät zusätzlich widerrufen werden.")
         }
+    }
+
+    private var nachAufnahme: Binding<Einstellungen.NachAufnahme> {
+        Binding(
+            get: { zustand.ich?.nachAufnahme ?? .sofort },
+            set: { wert in
+                einstellungLaeuft = true
+                Task {
+                    defer { einstellungLaeuft = false }
+                    do {
+                        try await zustand.nachAufnahmeSetzen(wert)
+                        einstellungFehler = nil
+                    } catch {
+                        einstellungFehler = error.localizedDescription
+                    }
+                }
+            }
+        )
     }
 
     private func abschnitt<Inhalt: View>(_ titel: String, @ViewBuilder inhalt: () -> Inhalt) -> some View {

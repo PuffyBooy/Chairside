@@ -29,6 +29,7 @@ __pycache__/
 # Xcode (Projekt wird aus apps/project.yml erzeugt)
 apps/Chairside.xcodeproj/
 apps/Mac/Info.plist
+apps/Mac/Chairside.entitlements
 apps/iPad/Info.plist
 apps/ChairsideKit/.build/
 apps/ChairsideKit/.swiftpm/
