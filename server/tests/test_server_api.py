@@ -65,6 +65,10 @@ def test_kopplungscode_fuer_ipad(praxis: Praxis) -> None:
     assert antwort["typ"] == "ipad" and antwort["raum_id"] is not None
     with pytest.raises(RuntimeError):
         notfall_kopplungscode(praxis.k, "ADMIN", "Raum 99")
+    # iMac im Behandlungsraum statt iPad
+    code = notfall_kopplungscode(praxis.k, "ADMIN", mac_raum="Raum 1")
+    antwort = SimGeraet(praxis.c, "iMac").koppeln(code)
+    assert antwort["typ"] == "mac" and antwort["raum_id"] is not None
 
 
 def test_audio_weg_mit_wav(praxis: Praxis) -> None:
