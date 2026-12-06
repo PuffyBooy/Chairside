@@ -107,44 +107,59 @@ class Tresor:
 
     # ── Audio-Container (Plan 9.3) ────────────────────────────────────────
     # Datei: Kopf "CSAC" + Version + Länge der Behandlungs-ID + ID, danach Datensätze
-    # [länge uint32 | nonce 12 | ciphertext | tag 16]. Jeder Block (1 s) ist einzeln lesbar.
+    # [länge uint32 | seq uint32 | nonce 12 | ciphertext | tag 16]. Jeder Block (1 s) ist einzeln
+    # lesbar. Blöcke dürfen in beliebiger Reihenfolge kommen (Nachsenden nach WLAN-Ausfall); bei
+    # doppelter seq gilt der letzte. Ein abgebrochener Schreibvorgang beschädigt nur den letzten Block.
+    def _kopf(self, behandlung_id: str) -> bytes:
+        bid = behandlung_id.encode()
+        return b"CSAC" + _VERSION + struct.pack("<H", len(bid)) + bid
+
     def audio_schreiben(
         self, pfad: Path, behandlung_id: str, bloecke: list[bytes], start_seq: int = 0
     ) -> list[int]:
-        """Hängt Blöcke an. `start_seq` = Nummer des ersten Blocks (für spätere Aufrufe: bisherige Anzahl)."""
+        """Hängt Blöcke mit fortlaufender seq ab `start_seq` an und gibt ihre Datei-Positionen zurück."""
         dek = AESGCM(self._dek(behandlung_id))
         pfad.parent.mkdir(parents=True, exist_ok=True)
-        neu = not pfad.exists()
         offsets = []
         with open(pfad, "ab") as f:
-            if neu:
-                bid = behandlung_id.encode()
-                f.write(b"CSAC" + _VERSION + struct.pack("<H", len(bid)) + bid)
+            if f.tell() == 0:
+                f.write(self._kopf(behandlung_id))
             for seq, block in enumerate(bloecke, start=start_seq):
                 offsets.append(f.tell())
                 nonce = os.urandom(12)
                 geheim = dek.encrypt(nonce, block, _ad("audio", behandlung_id, str(seq)))
-                f.write(struct.pack("<I", len(geheim)) + nonce + geheim)
+                f.write(struct.pack("<II", len(geheim), seq) + nonce + geheim)
             f.flush()
             os.fsync(f.fileno())
         return offsets
 
-    def audio_lesen(self, pfad: Path, behandlung_id: str) -> list[bytes]:
-        roh = pfad.read_bytes()
+    def audio_block_schreiben(self, pfad: Path, behandlung_id: str, seq: int, block: bytes) -> int:
+        return self.audio_schreiben(pfad, behandlung_id, [block], start_seq=seq)[0]
+
+    def _datensaetze(self, roh: bytes, behandlung_id: str) -> tuple[int, int]:
         if roh[:5] != b"CSAC" + _VERSION:
             raise ValueError("kein Chairside-Audio-Container")
         (n,) = struct.unpack("<H", roh[5:7])
         if roh[7 : 7 + n].decode() != behandlung_id:
             raise ValueError("Container gehört zu einer anderen Behandlung")
+        return 7 + n, len(roh)
+
+    def audio_bloecke(self, pfad: Path, behandlung_id: str) -> dict[int, bytes]:
+        roh = pfad.read_bytes()
+        pos, ende = self._datensaetze(roh, behandlung_id)
         dek = AESGCM(self._dek(behandlung_id))
-        pos, seq, bloecke = 7 + n, 0, []
-        while pos + 4 <= len(roh):
-            (laenge,) = struct.unpack("<I", roh[pos : pos + 4])
-            nonce = roh[pos + 4 : pos + 16]
-            geheim = roh[pos + 16 : pos + 16 + laenge]
+        bloecke: dict[int, bytes] = {}
+        while pos + 8 <= ende:
+            laenge, seq = struct.unpack("<II", roh[pos : pos + 8])
+            nonce = roh[pos + 8 : pos + 20]
+            geheim = roh[pos + 20 : pos + 20 + laenge]
             if len(geheim) < laenge:
-                break  # abgebrochener letzter Block (Plan 9.3)
-            bloecke.append(dek.decrypt(nonce, geheim, _ad("audio", behandlung_id, str(seq))))
-            pos += 16 + laenge
-            seq += 1
+                break  # abgebrochener letzter Block
+            bloecke[seq] = dek.decrypt(nonce, geheim, _ad("audio", behandlung_id, str(seq)))
+            pos += 20 + laenge
         return bloecke
+
+    def audio_lesen(self, pfad: Path, behandlung_id: str) -> list[bytes]:
+        """Alle Blöcke nach seq sortiert."""
+        b = self.audio_bloecke(pfad, behandlung_id)
+        return [b[i] for i in sorted(b)]

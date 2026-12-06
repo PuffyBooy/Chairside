@@ -22,7 +22,7 @@ Stand: 6. Dezember 2026. Baut auf Phase 1 auf ([phase1-start.md](phase1-start.md
 **Bewusst nicht drin:**
 
 - **Apps (SwiftUI).** Kommen in Phase 3. Ich kann hier kein Xcode laufen lassen; die API ist so gebaut, wie die Apps sie brauchen (CryptoKit-Formate, Fehlercodes).
-- **Live-Audio per WebSocket** (Plan 5.3) und der eigene `asr`-Prozess. Phase 2 nimmt eine fertige WAV-Datei oder ein Transkript an. Der verschlüsselte Container ist schon derselbe.
+- **Live-Audio per WebSocket** (Plan 5.3) und der eigene `asr`-Prozess. Phase 2 nimmt eine fertige WAV-Datei oder ein Transkript an. *Nachtrag: inzwischen gebaut, siehe [live-aufnahme.md](live-aufnahme.md).*
 - **Hauptschlüssel im macOS-Schlüsselbund.** Liegt jetzt als Datei (nur lesbar für den Server-Benutzer) im Datenordner. Schlüsselbund kommt mit der Installation auf dem Server.
 - **Sicherung, launchd-Dienste, Kalender-Import (CSV/ICS), Regel- und Lern-Verwaltung, Stimmprofile.** Tabellen sind da, Logik kommt später (M3, M6, M7).
 - **Vertretungsregel (Q7) und Rechte der Assistenz bei Rückfragen/Transkript (Q8):** bis zu deiner Entscheidung streng: nur eigene Behandlung, Assistenz sieht Entwurf, aber kein Transkript und beantwortet keine Rückfragen.

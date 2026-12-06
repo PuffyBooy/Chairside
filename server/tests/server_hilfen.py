@@ -14,6 +14,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from chairside.api import erzeuge_app
+from chairside.asr_live import AsrLive
 from chairside.auth import WIEN
 from chairside.config import Einstellungen
 from chairside.extraktion.llm import FakeLlm
@@ -23,7 +24,8 @@ from chairside.pipeline.asr.fake import FakeAsr
 from chairside.server import ersteinrichtung
 from chairside.worker import Worker
 from chairside.zeit import FesteUhr, iso
-from tests.conftest import BEISPIELE
+
+BEISPIELE = Path(__file__).resolve().parents[2] / "beispiele"
 
 ADMIN_PIN = "907153"
 ARZT_PIN = "482916"
@@ -39,6 +41,7 @@ class Praxis:
     uhr: FesteUhr
     c: TestClient
     worker: Worker
+    asr: AsrLive
     tmp: Path
     raum1: str
     raum2: str
@@ -92,6 +95,11 @@ class Praxis:
                 "POST", f"/behandlungen/{bid}/aufnahme", files={"datei": (datei.name, f)}, data={"art": art}
             )
 
+    def verarbeite(self) -> None:
+        """asr-Prozess und Worker einmal leer laufen lassen."""
+        self.asr.bis_fertig()
+        self.worker.bis_leer()
+
     def alle_beantworten(self, bid: str) -> None:
         for r in self.mac.get(f"/behandlungen/{bid}/rueckfragen"):
             if not r["beantwortet"]:
@@ -107,6 +115,8 @@ def einst_fuer_tests() -> Einstellungen:
     e.vad.verfahren = "energie"
     e.server.pin_argon_speicher_kib = 1024
     e.server.pin_argon_zeit = 1
+    e.server.ack_intervall_s = 0  # jede Bestätigung sofort, damit Tests nicht warten
+    e.server.pegel_intervall_s = 0
     return e
 
 
@@ -143,7 +153,7 @@ def praxis(tmp_path: Path) -> Iterator[Praxis]:
             "/benutzer",
             {"anzeigename": "Verwaltung V", "kuerzel": "VW-V", "rollen": ["verwaltung"], "pin": VERW_PIN},
         )
-        p = Praxis(k, uhr, c, Worker(k.zweitverbindung()), tmp_path, r1, r2, arzt, arzt2, admin,
+        p = Praxis(k, uhr, c, Worker(k.zweitverbindung()), AsrLive(k.zweitverbindung()), tmp_path, r1, r2, arzt, arzt2, admin,
                    SimGeraet(c), "", SimGeraet(c), SimGeraet(c), antwort)  # fmt: skip
         p.mac = p.geraet("mac")
         p.mac.anmelden_pin("DR-A", ARZT_PIN)
