@@ -143,7 +143,7 @@ public enum Initialen {
         if quelle.count == 1, let wort = quelle.first {
             // „Zahnzentrum“ allein → „Z“; zusammengesetzte Namen mit Großbuchstaben → „ZM“
             let gross = wort.filter(\.isUppercase)
-            return String(gross.isEmpty ? wort.prefix(1).uppercased() : gross.prefix(2))
+            return gross.isEmpty ? wort.prefix(1).uppercased() : String(gross.prefix(2))
         }
         return quelle.prefix(2).map { String($0.prefix(1)).uppercased() }.joined()
     }
