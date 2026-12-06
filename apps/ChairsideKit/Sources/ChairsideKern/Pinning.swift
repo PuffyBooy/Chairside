@@ -50,6 +50,15 @@ public struct Kopplung: Codable, Equatable, Sendable {
     public var raumId: String?
     public var name: String
 
+    public init(server: String, caSha256: String?, geraetId: String, typ: String, raumId: String?, name: String) {
+        self.server = server
+        self.caSha256 = caSha256
+        self.geraetId = geraetId
+        self.typ = typ
+        self.raumId = raumId
+        self.name = name
+    }
+
     static let schluessel = "chairside.kopplung"
 
     public static func laden() -> Kopplung? {
