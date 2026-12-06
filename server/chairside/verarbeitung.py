@@ -6,7 +6,7 @@ import json
 import logging
 from dataclasses import asdict, dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, BinaryIO
 
 from chairside.audio import ist_mono_dupliziert, lade_audio
 from chairside.config import Einstellungen
@@ -34,7 +34,9 @@ class Durchlauf:
     hinweise: list[str]
 
 
-def transkript_aus_audio(pfad: Path, asr: Spracherkennung, e: Einstellungen) -> tuple[Transkript, list[str]]:
+def transkript_aus_audio(
+    pfad: Path | BinaryIO, asr: Spracherkennung, e: Einstellungen
+) -> tuple[Transkript, list[str]]:
     audio = lade_audio(pfad, e.vad.hochpass_hz)
     hinweise = []
     if ist_mono_dupliziert(audio):

@@ -1,8 +1,8 @@
-# Chairside Server (Phase 1)
+# Chairside Server (Phase 1 und 2)
 
-Python-Paket `chairside`: Spracherkennung messen (M0) und Pipeline-Prototyp (M1), alles lokal.
+Python-Paket `chairside`: Spracherkennung messen (M0), Pipeline-Prototyp (M1) und Zentralserver mit Datenbank, Login und API (M2), alles lokal.
 
-**Start:** [docs/phase1-start.md](../docs/phase1-start.md) · Plan: [docs/backend-plan.md](../docs/backend-plan.md)
+**Start:** [docs/phase1-start.md](../docs/phase1-start.md), [docs/phase2-start.md](../docs/phase2-start.md) · Plan: [docs/backend-plan.md](../docs/backend-plan.md)
 
 ```
 chairside/
@@ -16,7 +16,22 @@ chairside/
 ├─ kartei.py                     Kartei-Text zum Kopieren
 ├─ eval/                         Golden Set, Kennzahlen, Berichte nur mit Zahlen
 ├─ testaudio.py                  Testaufnahme mit macOS-Sprachausgabe
-└─ cli.py                        `uv run chairside …`
+├─ cli.py                        `uv run chairside …`
+│
+│  Phase 2 (Server)
+├─ db/                           SQLite, Migrationen (Schema aus Plan 3)
+├─ krypto.py                     Hauptschlüssel, Schlüssel pro Behandlung, AES-GCM, Audio-Container
+├─ auth.py                       Kopplung, Challenges, PIN, Touch ID, Sitzungen
+├─ audit.py                      Hash-Kette, nur anhängen
+├─ zustand.py, jobs.py           Zustände einer Behandlung, Warteschlange mit Lease
+├─ stammdaten.py                 Räume, Patient:innen, Einwilligung, manueller Kalender
+├─ behandlung.py                 Aufnahme annehmen, Entwurf, Rückfragen, Freigabe, Übergabe, Abbruch
+├─ loeschung.py                  Löschfristen, Crypto-Shredding, Löschbericht
+├─ worker.py                     Jobs abarbeiten (eingebaut oder eigener Prozess)
+├─ api.py                        FastAPI-Endpunkte (Plan 5), Vertrag: ../schemas/openapi.json
+├─ tls.py, logfilter.py          Praxis-CA und Zertifikat; Logs nur mit erlaubten Feldern
+├─ geraetesim.py, vorfuehrung.py simuliertes iPad/Mac und ganzer Durchlauf
+└─ server.py                     `uv run chairside server …`
 ```
 
 Entwickeln: `uv sync`, `uv run pytest -q`, `uv run ruff check chairside tests`, `uv run mypy`.
