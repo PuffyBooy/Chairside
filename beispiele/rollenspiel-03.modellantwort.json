@@ -1,0 +1,57 @@
+{
+  "schema_version": "1.1",
+  "kurzfassung": {"text": "Zahn 47 stark zerstört; Krone oder große Kompositfüllung besprochen. Patientin überlegt noch. Kostenvoranschlag und Abdruck ins Labor, Termin in 2 Wochen.",
+                  "belege": [{"abschnitt": "a-0001", "zitat": "der Siebener unten rechts ist stark zerstört"},
+                             {"abschnitt": "a-0008", "zitat": "Ich muss mir das noch überlegen."}]},
+  "anlass": null,
+  "anamnese_aenderungen": [],
+  "befunde": [
+    {"zahn_fdi": "47", "flaechen": [], "beschreibung": "stark zerstört, Füllung hält nicht mehr",
+     "belege": [{"abschnitt": "a-0001", "zitat": "der Siebener unten rechts ist stark zerstört"}]}
+  ],
+  "therapie": [
+    {"typ": "abdruck", "zahn_fdi": null, "flaechen": [], "material": null, "anaesthesie": null,
+     "beschreibung": "Abdruck oben und unten für ein Modell",
+     "belege": [{"abschnitt": "a-0010", "zitat": "Heute nehme ich noch einen Abdruck oben und unten"}]}
+  ],
+  "aufklaerung": [
+    {"thema": "Versorgung Zahn 47", "inhalt": "Krone oder große Kompositfüllung",
+     "risiken": [
+       {"text": "Zahn danach empfindlich oder später Wurzelbehandlung möglich",
+        "belege": [{"abschnitt": "a-0003", "zitat": "kann es sein, dass der Zahn danach empfindlich ist"}]}
+     ],
+     "alternativen": [
+       {"text": "große Kompositfüllung, hält nicht so lange",
+        "belege": [{"abschnitt": "a-0002", "zitat": "Die Alternative wäre eine große Kompositfüllung"}]}
+     ],
+     "kosten": [
+       {"text": "Krone etwa 800 Euro",
+        "belege": [{"abschnitt": "a-0005", "zitat": "Die Krone kommt auf etwa 850 Euro"}]},
+       {"text": "Kompositfüllung rund 180 Euro",
+        "belege": [{"abschnitt": "a-0005", "zitat": "die Kompositfüllung auf rund 180 Euro"}]}
+     ],
+     "fragen": [
+       {"frage": "Was kostet die Behandlung?", "antwort": "Krone etwa 850 Euro, Kompositfüllung rund 180 Euro",
+        "belege": [{"abschnitt": "a-0004", "zitat": "Was kostet mich das ungefähr?"},
+                   {"abschnitt": "a-0005", "zitat": "Die Krone kommt auf etwa 850 Euro, die Kompositfüllung auf rund 180 Euro"}]},
+       {"frage": "Wie lange hält eine Krone?", "antwort": "unterschiedlich, oft viele Jahre, ohne Versprechen",
+        "belege": [{"abschnitt": "a-0006", "zitat": "Und wie lange hält so eine Krone?"},
+                   {"abschnitt": "a-0007", "zitat": "Das ist unterschiedlich, oft viele Jahre"}]}
+     ],
+     "zustimmung": {"ergebnis": "bedenkzeit", "belege": [{"abschnitt": "a-0008", "zitat": "Ich muss mir das noch überlegen."}]},
+     "belege": [{"abschnitt": "a-0002", "zitat": "Ich würde eine Krone machen."}]}
+  ],
+  "folgetermin": {"wann": "in 2 Wochen", "zweck": "Besprechung",
+                  "belege": [{"abschnitt": "a-0011", "zitat": "dann kommen Sie in zwei Wochen wieder"}]},
+  "aufgaben": [
+    {"art": "kostenvoranschlag", "text": "Kostenvoranschlag Krone erstellen und schicken", "frist": null,
+     "belege": [{"abschnitt": "a-0009", "zitat": "Wir machen Ihnen einen Kostenvoranschlag für die Krone"}]},
+    {"art": "labor", "text": "Abdruck oben und unten ins Labor (Modell)", "frist": null,
+     "belege": [{"abschnitt": "a-0010", "zitat": "der geht ins Labor für ein Modell"}]},
+    {"art": "termin", "text": "Termin zur Besprechung", "frist": "in 2 Wochen",
+     "belege": [{"abschnitt": "a-0011", "zitat": "dann kommen Sie in zwei Wochen wieder"}]},
+    {"art": "rezept", "text": "Rezept für Schmerzmittel ausstellen", "frist": null,
+     "belege": [{"abschnitt": "a-0009", "zitat": "Ich schreibe Ihnen ein Schmerzmittel auf"}]}
+  ],
+  "nicht_zuordenbar": []
+}

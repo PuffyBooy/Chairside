@@ -2,17 +2,19 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://chairside.local/schemas/eintrag.schema.json",
   "title": "Chairside-Eintrag (Entwurf des Modells)",
-  "description": "Plan 6.7. Bewusst KEIN Feld für Diagnosevorschlag, Empfehlung, Prognose oder Risiko. Leistungen stehen nicht im Modell-Schema.",
+  "description": "Plan 6.7. Bewusst KEIN Feld für Diagnosevorschlag, Empfehlung, Prognose oder Risiko-Einschätzung. Leistungen stehen nicht im Modell-Schema. 1.1: Kurzfassung, Aufklärungsprotokoll, Aufgaben.",
   "type": "object",
   "additionalProperties": false,
   "required": [
     "schema_version",
+    "kurzfassung",
     "anlass",
     "anamnese_aenderungen",
     "befunde",
     "therapie",
     "aufklaerung",
     "folgetermin",
+    "aufgaben",
     "nicht_zuordenbar"
   ],
   "$defs": {
@@ -33,11 +35,57 @@
           "minLength": 1
         }
       }
+    },
+    "punkt": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "text",
+        "belege"
+      ],
+      "properties": {
+        "text": {
+          "type": "string"
+        },
+        "belege": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/beleg"
+          }
+        }
+      }
     }
   },
   "properties": {
     "schema_version": {
-      "const": "1.0"
+      "const": "1.1"
+    },
+    "kurzfassung": {
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "text",
+            "belege"
+          ],
+          "properties": {
+            "text": {
+              "type": "string",
+              "maxLength": 600
+            },
+            "belege": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/beleg"
+              }
+            }
+          }
+        }
+      ]
     },
     "anlass": {
       "anyOf": [
@@ -262,7 +310,11 @@
         "required": [
           "thema",
           "inhalt",
-          "patient_reaktion",
+          "risiken",
+          "alternativen",
+          "kosten",
+          "fragen",
+          "zustimmung",
           "belege"
         ],
         "properties": {
@@ -272,10 +324,82 @@
           "inhalt": {
             "type": "string"
           },
-          "patient_reaktion": {
-            "type": [
-              "string",
-              "null"
+          "risiken": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/punkt"
+            }
+          },
+          "alternativen": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/punkt"
+            }
+          },
+          "kosten": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/punkt"
+            }
+          },
+          "fragen": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "frage",
+                "antwort",
+                "belege"
+              ],
+              "properties": {
+                "frage": {
+                  "type": "string"
+                },
+                "antwort": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "belege": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/beleg"
+                  }
+                }
+              }
+            }
+          },
+          "zustimmung": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "ergebnis",
+                  "belege"
+                ],
+                "properties": {
+                  "ergebnis": {
+                    "type": "string",
+                    "enum": [
+                      "zugestimmt",
+                      "abgelehnt",
+                      "bedenkzeit"
+                    ]
+                  },
+                  "belege": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/beleg"
+                    }
+                  }
+                }
+              }
             ]
           },
           "belege": {
@@ -319,6 +443,48 @@
           }
         }
       ]
+    },
+    "aufgaben": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "art",
+          "text",
+          "frist",
+          "belege"
+        ],
+        "properties": {
+          "art": {
+            "type": "string",
+            "enum": [
+              "termin",
+              "kostenvoranschlag",
+              "labor",
+              "rezept",
+              "ueberweisung",
+              "rueckruf",
+              "sonstiges"
+            ]
+          },
+          "text": {
+            "type": "string"
+          },
+          "frist": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "belege": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/beleg"
+            }
+          }
+        }
+      }
     },
     "nicht_zuordenbar": {
       "type": "array",

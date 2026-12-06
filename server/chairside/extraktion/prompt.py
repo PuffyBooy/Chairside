@@ -29,12 +29,27 @@ Therapie-Typen: fuellung, extraktion, wurzelbehandlung, pzr, abdruck, krone_prae
 anaesthesie, provisorium, sonstiges.
 
 Felder:
+- kurzfassung: 2–3 kurze Sätze für den schnellen Überblick (wer liest, hat 5 Sekunden). Nur was in den
+  anderen Feldern dieses Eintrags steht, nichts Neues, keine Bewertung. Wenn es nichts zusammenzufassen
+  gibt: null. Belege wie bei jedem Feld.
 - anlass: warum die Person da ist (oder null)
 - anamnese_aenderungen: neue Medikamente, Allergien, Erkrankungen, die erwähnt wurden
 - befunde: was die Ärztin/der Arzt festgestellt hat, je Zahn
 - therapie: was gemacht wurde, je Zahn
-- aufklaerung: worüber aufgeklärt wurde und wie die Patientin/der Patient reagiert hat
+- aufklaerung: je Thema ein Protokoll dessen, was besprochen wurde:
+  - inhalt: ein Satz, worum es ging
+  - risiken, alternativen, kosten: je Punkt ein Eintrag {"text", "belege"}; nur was gesagt wurde.
+    Beträge genau so, wie sie gesagt wurden. Keine Risiken oder Alternativen ergänzen.
+  - fragen: Fragen der Patientin/des Patienten {"frage", "antwort", "belege"}; antwort = was die
+    Ärztin/der Arzt geantwortet hat, sonst null. Beleg der Frage von PATIENT.
+  - zustimmung: {"ergebnis": "zugestimmt" | "abgelehnt" | "bedenkzeit", "belege"} nur, wenn die
+    Patientin/der Patient das selbst gesagt hat (Beleg von PATIENT). Sonst null.
 - folgetermin: wann und wozu (oder null)
+- aufgaben: Aufträge für die Assistenz, die im Gespräch ausdrücklich genannt wurden
+  ("Kostenvoranschlag machen", "Abdruck ins Labor", "in drei Wochen Kontrolle"). art ist termin,
+  kostenvoranschlag, labor, rezept, ueberweisung, rueckruf oder sonstiges. text kurz als Auftrag,
+  frist wörtlich wie gesagt ("in drei Wochen") oder null. Ein vereinbarter Folgetermin ist auch eine
+  Aufgabe mit art termin. Keine Aufgaben erfinden, die niemand gesagt hat.
 - nicht_zuordenbar: Unklares mit Abschnitt, wörtlichem Zitat und Grund
 
 Schreibe Feldtexte kurz und sachlich auf Deutsch, auch wenn auf Englisch gesprochen wurde
