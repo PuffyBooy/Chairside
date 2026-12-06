@@ -44,6 +44,29 @@ def test_vorfuehrung_ganz(praxis: Praxis) -> None:
     assert not praxis.k.audio_pfad(ergebnis["behandlung_id"]).exists()
 
 
+def test_vorfuehrung_offen_lassen(praxis: Praxis) -> None:
+    """Für die Apps: Entwurf mit Rückfragen bleibt offen, nichts ist freigegeben."""
+    code = praxis.admin.post("/geraete/kopplungscode", {"typ": "mac", "name": "Mac 2"})["code"]
+    ergebnis = fuehre_durch(praxis.c, code, "ADMIN", "907153", sag=lambda _: None,
+                            worker=praxis.worker.bis_leer, uhr=praxis.uhr, offen_lassen=True)  # fmt: skip
+    assert ergebnis["status"] in ("rueckfragen", "bereit")
+    zeile = praxis.k.conn.execute(
+        "SELECT status FROM behandlung WHERE id = ?", (ergebnis["behandlung_id"],)
+    ).fetchone()
+    assert zeile["status"] == ergebnis["status"]
+
+
+def test_kopplungscode_fuer_ipad(praxis: Praxis) -> None:
+    from chairside.server import notfall_kopplungscode
+
+    code = notfall_kopplungscode(praxis.k, "ADMIN", "Raum 1")
+    ipad = SimGeraet(praxis.c, "iPad")
+    antwort = ipad.koppeln(code)
+    assert antwort["typ"] == "ipad" and antwort["raum_id"] is not None
+    with pytest.raises(RuntimeError):
+        notfall_kopplungscode(praxis.k, "ADMIN", "Raum 99")
+
+
 def test_audio_weg_mit_wav(praxis: Praxis) -> None:
     wav = schreibe(praxis.tmp / "a.wav", [("arzt", 2.0), ("patient", 1.5), ("arzt", 2.0)])
     praxis.k.asr_texte[:] = [  # type: ignore[attr-defined]

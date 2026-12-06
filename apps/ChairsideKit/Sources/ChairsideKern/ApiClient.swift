@@ -1,0 +1,272 @@
+import CryptoKit
+import Foundation
+
+/// Fehler vom Server (application/problem+json) oder aus der Verbindung.
+public struct ApiFehler: LocalizedError, Equatable, Sendable {
+    public let status: Int
+    public let code: String
+    public let titel: String
+
+    public init(status: Int, code: String, titel: String) {
+        self.status = status
+        self.code = code
+        self.titel = titel
+    }
+
+    public var errorDescription: String? { titel }
+
+    /// Sitzung abgelaufen oder ungültig: zurück zum Anmeldebildschirm.
+    public var heisstAbmelden: Bool { status == 401 && ["nicht_angemeldet", "sitzung_abgelaufen", "sitzung_ungueltig"].contains(code) }
+
+    static func aus(status: Int, daten: Data) -> ApiFehler {
+        struct Problem: Decodable {
+            let code: String?
+            let title: String?
+        }
+        if let p = try? JSONDecoder().decode(Problem.self, from: daten), let code = p.code {
+            return ApiFehler(status: status, code: code, titel: p.title ?? code)
+        }
+        if status == 422 {
+            return ApiFehler(status: status, code: "validierung", titel: "Die Anfrage passt nicht zum API-Vertrag")
+        }
+        return ApiFehler(status: status, code: "http_\(status)", titel: "Server antwortet mit Fehler \(status)")
+    }
+
+    static func verbindung(_ fehler: Error) -> ApiFehler {
+        let ns = fehler as NSError
+        let text: String
+        switch ns.code {
+        case NSURLErrorCannotConnectToHost, NSURLErrorCannotFindHost, NSURLErrorTimedOut:
+            text = "Server nicht erreichbar. Läuft er, und ist das Gerät im Praxis-WLAN?"
+        case NSURLErrorNotConnectedToInternet, NSURLErrorNetworkConnectionLost:
+            text = "Keine Netzwerkverbindung."
+        case NSURLErrorCancelled, NSURLErrorServerCertificateUntrusted, NSURLErrorSecureConnectionFailed:
+            text = "Sichere Verbindung abgelehnt: Das Zertifikat passt nicht zum gekoppelten Server."
+        default:
+            text = ns.localizedDescription
+        }
+        return ApiFehler(status: 0, code: "verbindung", titel: text)
+    }
+}
+
+/// REST-Client für `/api/v1` (Plan 5). Fehler kommen als `ApiFehler`.
+///
+/// - `Authorization: Bearer <token>` für alles außer Kopplung und Anmeldung
+/// - `Idempotency-Key` für Aufrufe, die etwas auslösen (Freigabe, Antwort, Übergabe)
+/// - `If-Match` für Änderungen am Entwurf
+public final class ApiClient: @unchecked Sendable {
+    public let basis: URL
+    public var token: String?
+    /// Wird bei 401 (Sitzung abgelaufen) aufgerufen, damit die App zur Anmeldung zurückgeht.
+    public var beiSitzungsende: (@Sendable () -> Void)?
+
+    let session: URLSession
+    private let pinning: PinningDelegate
+
+    /// - Parameters:
+    ///   - basis: z. B. `https://praxis-server.local:8443`
+    ///   - caSha256: Fingerabdruck der Praxis-CA aus dem QR-Code. `nil` nur für `http://` beim Entwickeln.
+    public init(basis: URL, caSha256: String?) {
+        self.basis = basis
+        pinning = PinningDelegate(caSha256: caSha256)
+        let konfiguration = URLSessionConfiguration.ephemeral
+        konfiguration.timeoutIntervalForRequest = 20
+        konfiguration.requestCachePolicy = .reloadIgnoringLocalCacheData
+        konfiguration.urlCache = nil
+        session = URLSession(configuration: konfiguration, delegate: pinning, delegateQueue: nil)
+    }
+
+    deinit { session.invalidateAndCancel() }
+
+    // MARK: Grundlage
+
+    public struct Leer: Decodable, Sendable {}
+
+    func url(_ pfad: String, abfrage: [String: String] = [:]) -> URL {
+        var k = URLComponents(url: basis.appendingPathComponent("api/v1" + pfad), resolvingAgainstBaseURL: false)!
+        if !abfrage.isEmpty {
+            k.queryItems = abfrage.sorted { $0.key < $1.key }.map { URLQueryItem(name: $0.key, value: $0.value) }
+        }
+        return k.url!
+    }
+
+    func roh(_ methode: String, _ pfad: String, abfrage: [String: String] = [:], body: Data? = nil,
+             idempotent: Bool = false, ifMatch: Int? = nil) async throws -> Data {
+        var a = URLRequest(url: url(pfad, abfrage: abfrage))
+        a.httpMethod = methode
+        a.setValue("application/json", forHTTPHeaderField: "Accept")
+        if let token { a.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
+        if let body {
+            a.httpBody = body
+            a.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        }
+        if idempotent { a.setValue(UUID().uuidString, forHTTPHeaderField: "Idempotency-Key") }
+        if let ifMatch { a.setValue("\"\(ifMatch)\"", forHTTPHeaderField: "If-Match") }
+        let daten: Data
+        let antwort: URLResponse
+        do {
+            (daten, antwort) = try await session.data(for: a)
+        } catch {
+            throw ApiFehler.verbindung(error)
+        }
+        let status = (antwort as? HTTPURLResponse)?.statusCode ?? 0
+        guard (200 ..< 300).contains(status) else {
+            let fehler = ApiFehler.aus(status: status, daten: daten)
+            if fehler.heisstAbmelden { beiSitzungsende?() }
+            throw fehler
+        }
+        return daten
+    }
+
+    func json<T: Decodable>(_ methode: String, _ pfad: String, abfrage: [String: String] = [:], body: (any Encodable)? = nil,
+                            idempotent: Bool = false, ifMatch: Int? = nil) async throws -> T {
+        let koerper = try body.map { try JSONCoding.encoder.encode($0) }
+        let daten = try await roh(methode, pfad, abfrage: abfrage, body: koerper, idempotent: idempotent, ifMatch: ifMatch)
+        do {
+            return try JSONCoding.decoder.decode(T.self, from: daten)
+        } catch {
+            throw ApiFehler(status: 0, code: "antwort_unerwartet",
+                            titel: "Antwort des Servers passt nicht zur App-Version (\(pfad)). Server und App aktualisieren.")
+        }
+    }
+
+    // MARK: Kopplung und Anmeldung
+
+    public func koppeln(code: String, publicKeyDER: Data) async throws -> KoppelAntwort {
+        struct A: Encodable { let code: String; let publicKey: String }
+        return try await json("POST", "/geraete/koppeln", body: A(code: code, publicKey: publicKeyDER.base64EncodedString()))
+    }
+
+    public func kacheln(geraetId: String) async throws -> [Kachel] {
+        try await json("GET", "/anmelden/kacheln", abfrage: ["geraet_id": geraetId])
+    }
+
+    func challenge(geraetId: String) async throws -> String {
+        struct A: Encodable { let geraetId: String }
+        let c: ChallengeAntwort = try await json("POST", "/anmelden/challenge", body: A(geraetId: geraetId))
+        return c.challenge
+    }
+
+    /// Anmeldung mit PIN. Das Gerät beweist mit seinem Schlüssel, dass es gekoppelt ist.
+    public func anmeldenPIN(geraetId: String, kuerzel: String, pin: String, geraet: Signierer) async throws -> Ich {
+        token = nil
+        let ch = try await challenge(geraetId: geraetId)
+        let sig = try await geraet.signieren(Nachrichten.anmelden(challenge: ch))
+        struct A: Encodable { let geraetId, kuerzel, pin, challenge, geraeteSignatur: String }
+        let antwort: AnmeldeAntwort = try await json("POST", "/anmelden/pin", body: A(
+            geraetId: geraetId, kuerzel: kuerzel, pin: pin, challenge: ch, geraeteSignatur: sig.base64EncodedString()))
+        token = antwort.token
+        return antwort.ich
+    }
+
+    /// Anmeldung mit Touch ID (Mac). `schluessel` fragt beim Signieren nach dem Finger.
+    public func anmeldenTouchID(geraetId: String, anmeldeschluesselId: String, schluessel: Signierer) async throws -> Ich {
+        token = nil
+        let ch = try await challenge(geraetId: geraetId)
+        let sig = try await schluessel.signieren(Nachrichten.anmelden(challenge: ch))
+        struct A: Encodable { let geraetId, anmeldeschluesselId, challenge, signatur: String }
+        let antwort: AnmeldeAntwort = try await json("POST", "/anmelden/touchid", body: A(
+            geraetId: geraetId, anmeldeschluesselId: anmeldeschluesselId, challenge: ch, signatur: sig.base64EncodedString()))
+        token = antwort.token
+        return antwort.ich
+    }
+
+    /// Touch-ID-Schlüssel der angemeldeten Person für diesen Mac registrieren (braucht die PIN).
+    public func anmeldeschluesselRegistrieren(publicKeyDER: Data, pin: String) async throws -> String {
+        struct A: Encodable { let publicKey, pin: String }
+        let a: AnmeldeschluesselAntwort = try await json("POST", "/anmeldeschluessel",
+                                                          body: A(publicKey: publicKeyDER.base64EncodedString(), pin: pin))
+        return a.anmeldeschluesselId
+    }
+
+    public func abmelden() async {
+        _ = try? await roh("POST", "/abmelden")
+        token = nil
+    }
+
+    public func ich() async throws -> Ich { try await json("GET", "/ich") }
+
+    // MARK: Stammdaten
+
+    public func raeume() async throws -> [Raum] { try await json("GET", "/raeume") }
+    public func benutzer() async throws -> [Benutzer] { try await json("GET", "/benutzer") }
+    public func patient(_ id: String) async throws -> Patient { try await json("GET", "/patienten/\(id)") }
+
+    public func tagesplan(raumId: String, datum: String? = nil) async throws -> [TagesplanEintrag] {
+        try await json("GET", "/raeume/\(raumId)/tagesplan", abfrage: datum.map { ["datum": $0] } ?? [:])
+    }
+
+    // MARK: Behandlung, Entwurf, Rückfragen
+
+    public func behandlungen(status: String? = nil, datum: String? = nil, behandler: String? = nil) async throws -> [Behandlung] {
+        var abfrage: [String: String] = [:]
+        if let status { abfrage["status"] = status }
+        if let datum { abfrage["datum"] = datum }
+        if let behandler { abfrage["behandler"] = behandler }
+        return try await json("GET", "/behandlungen", abfrage: abfrage)
+    }
+
+    public func behandlung(_ id: String) async throws -> Behandlung { try await json("GET", "/behandlungen/\(id)") }
+    public func entwurf(_ id: String) async throws -> Entwurf { try await json("GET", "/behandlungen/\(id)/entwurf") }
+    public func rueckfragen(_ id: String) async throws -> [Rueckfrage] { try await json("GET", "/behandlungen/\(id)/rueckfragen") }
+
+    public func beantworten(behandlung: String, rueckfrage: String, art: AntwortArt, wert: String?) async throws -> AntwortErgebnis {
+        struct A: Encodable { let art: AntwortArt; let wert: String? }
+        return try await json("POST", "/behandlungen/\(behandlung)/rueckfragen/\(rueckfrage)/antwort",
+                              body: A(art: art, wert: wert), idempotent: true)
+    }
+
+    /// Leistung streichen (`gestrichen`) oder wieder aufnehmen (`vorgeschlagen`).
+    public func leistungSetzen(behandlung: String, leistung: String, status: String) async throws -> Entwurf {
+        struct A: Encodable { let status: String }
+        return try await json("PATCH", "/behandlungen/\(behandlung)/leistungen/\(leistung)", body: A(status: status))
+    }
+
+    /// Nachhören (nur Ärzt:in): ein Abschnitt als WAV, 5 s davor, 2 s danach.
+    public func abschnittAudio(behandlung: String, abschnitt: String) async throws -> Data {
+        try await roh("GET", "/behandlungen/\(behandlung)/abschnitte/\(abschnitt)/audio")
+    }
+
+    // MARK: Freigabe und Übergabe
+
+    public func freigabeChallenge(_ id: String) async throws -> FreigabeChallenge {
+        try await json("POST", "/behandlungen/\(id)/freigabe/challenge")
+    }
+
+    /// Freigabe mit Touch ID: signiert `zu_signieren` (Hash des Eintrags + Challenge).
+    public func freigebenTouchID(_ id: String, challenge c: FreigabeChallenge, schluessel: Signierer) async throws -> FreigabeErgebnis {
+        let sig = try await schluessel.signieren(Data(c.zuSignieren.utf8))
+        struct A: Encodable { let entwurfVersion: Int; let challenge, methode, signatur: String }
+        return try await json("POST", "/behandlungen/\(id)/freigabe", body: A(
+            entwurfVersion: c.entwurfVersion, challenge: c.challenge, methode: "touchid", signatur: sig.base64EncodedString()),
+            idempotent: true)
+    }
+
+    public func freigebenPIN(_ id: String, challenge c: FreigabeChallenge, pin: String) async throws -> FreigabeErgebnis {
+        struct A: Encodable { let entwurfVersion: Int; let challenge, methode, pin: String }
+        return try await json("POST", "/behandlungen/\(id)/freigabe", body: A(
+            entwurfVersion: c.entwurfVersion, challenge: c.challenge, methode: "pin", pin: pin), idempotent: true)
+    }
+
+    public func karteiText(_ id: String) async throws -> KarteiText { try await json("GET", "/behandlungen/\(id)/kartei-text") }
+
+    /// „In die Ordinationssoftware eingefügt“: Der Server löscht danach sofort das Audio.
+    public func uebergabeBestaetigen(_ id: String) async throws -> Behandlung {
+        try await json("POST", "/behandlungen/\(id)/uebergabe/bestaetigen", idempotent: true)
+    }
+}
+
+/// Zeichenketten, die signiert werden (server/chairside/auth.py). Müssen byte-genau passen.
+public enum Nachrichten {
+    public static func anmelden(challenge: String) -> Data { Data("chairside-anmelden|\(challenge)".utf8) }
+}
+
+/// Fingerabdruck eines Zertifikats wie am Server: SHA-256 über DER, klein geschrieben, hex.
+public func sha256Hex(_ daten: Data) -> String {
+    SHA256.hash(data: daten).map { String(format: "%02x", $0) }.joined()
+}
+
+/// Bereinigt einen eingetippten Fingerabdruck („AB:CD …“ → „abcd…“).
+public func normalisiereFingerabdruck(_ text: String) -> String {
+    text.lowercased().filter { $0.isHexDigit }
+}

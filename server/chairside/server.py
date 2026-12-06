@@ -34,13 +34,24 @@ def ersteinrichtung(k: Kern, kuerzel: str, pin: str, anzeigename: str = "Admin")
     return code
 
 
-def notfall_kopplungscode(k: Kern, kuerzel: str) -> str:
-    """Neuer Mac-Kopplungscode für einen Admin, falls kein gekoppeltes Gerät mehr da ist."""
+def notfall_kopplungscode(k: Kern, kuerzel: str, ipad_raum: str | None = None) -> str:
+    """Neuer Mac-Kopplungscode für einen Admin, falls kein gekoppeltes Gerät mehr da ist.
+    Mit `ipad_raum` (Raumname) ein Code für ein iPad in diesem Raum, z. B. zum Ausprobieren der App."""
     with Transaktion(k.conn):
         b = k.conn.execute("SELECT * FROM benutzer WHERE kuerzel = ? AND aktiv = 1", (kuerzel,)).fetchone()
         if b is None or "admin" not in json.loads(b["rollen"]):
             raise RuntimeError(f"Kein aktiver Admin mit Kürzel {kuerzel}")
-        code, _ = auth.erzeuge_kopplungscode(k.conn, k.uhr, k.e.server, "mac", None, "Mac Zentrale", b["id"])
+        if ipad_raum:
+            r = k.conn.execute("SELECT id FROM raum WHERE name = ?", (ipad_raum,)).fetchone()
+            if r is None:
+                raise RuntimeError(f"Kein Raum mit Namen {ipad_raum}")
+            code, _ = auth.erzeuge_kopplungscode(
+                k.conn, k.uhr, k.e.server, "ipad", r["id"], f"iPad {ipad_raum}", b["id"]
+            )
+        else:
+            code, _ = auth.erzeuge_kopplungscode(
+                k.conn, k.uhr, k.e.server, "mac", None, "Mac Zentrale", b["id"]
+            )
         audit.schreibe(k.conn, k.uhr, "system:cli", "kopplungscode_notfall", "benutzer", b["id"])
     return code
 
@@ -113,7 +124,11 @@ def befehl(args: argparse.Namespace) -> int:
         return 0
 
     if was == "kopplungscode":
-        print(notfall_kopplungscode(k, args.kuerzel))
+        from chairside import tls
+
+        print(f"Kopplungscode: {notfall_kopplungscode(k, args.kuerzel, args.ipad_raum)}")
+        if (tls_ordner / "ca.pem").exists():
+            print(f"Fingerabdruck Praxis-CA: {tls.ca_fingerabdruck(tls_ordner / 'ca.pem')}")
         return 0
 
     if was == "loeschen":
@@ -220,7 +235,9 @@ def _vorfuehrung(args: argparse.Namespace, e: Einstellungen) -> int:
 
         with httpx.Client(base_url=args.url, verify=str(ca) if ca.exists() and args.url.startswith("https") else True,
                           timeout=600, trust_env=False) as c:  # fmt: skip
-            fuehre_durch(c, args.code, args.kuerzel, pin, wav=wav, ws_fabrik=ws_fabrik)
+            fuehre_durch(
+                c, args.code, args.kuerzel, pin, wav=wav, ws_fabrik=ws_fabrik, offen_lassen=args.offen_lassen
+            )
         return 0
 
     from fastapi.testclient import TestClient
@@ -261,8 +278,9 @@ def baue_parser(sub: argparse._SubParsersAction) -> None:  # type: ignore[type-a
     w.add_parser("asr", help="Live-Spracherkennung als eigenen Prozess starten")
     x = w.add_parser("zertifikat", help="Server-Zertifikat neu ausstellen")
     x.add_argument("--namen", help="Hostnamen/IPs, mit Komma getrennt")
-    x = w.add_parser("kopplungscode", help="Notfall: neuer Kopplungscode für einen Admin-Mac")
+    x = w.add_parser("kopplungscode", help="Notfall: neuer Kopplungscode für einen Admin-Mac (oder ein iPad)")
     x.add_argument("--kuerzel", required=True)
+    x.add_argument("--ipad-raum", help="Code für ein iPad in diesem Raum (Raumname, z. B. 'Raum 1')")
     w.add_parser("loeschen", help="Löschlauf jetzt ausführen und Bericht zeigen")
     w.add_parser("audit", help="Audit-Kette nachrechnen")
     x = w.add_parser("openapi", help="OpenAPI-Beschreibung ausgeben (Vertrag für die Apps)")
@@ -274,4 +292,9 @@ def baue_parser(sub: argparse._SubParsersAction) -> None:  # type: ignore[type-a
     x.add_argument("--code", help="Kopplungscode für den Admin-Mac (mit --url)")
     x.add_argument("--kuerzel", help="Admin-Kürzel (mit --url)")
     x.add_argument("--pin", help="Admin-PIN (mit --url; sonst wird gefragt)")
+    x.add_argument(
+        "--offen-lassen",
+        action="store_true",
+        help="nach dem Entwurf aufhören (Rückfragen und Freigabe in der App)",
+    )
     s.set_defaults(f=befehl)

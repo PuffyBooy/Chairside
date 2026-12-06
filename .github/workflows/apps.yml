@@ -1,0 +1,39 @@
+name: apps
+
+# Baut die SwiftUI-Apps (Mac und iPad) und führt die Tests des gemeinsamen Pakets aus.
+# Läuft auf einem macOS-Runner, weil es Xcode braucht. Nur wenn sich etwas unter apps/ ändert.
+on:
+  pull_request:
+    paths: ["apps/**", ".github/workflows/apps.yml"]
+  push:
+    branches: [main, test]
+    paths: ["apps/**", ".github/workflows/apps.yml"]
+
+concurrency:
+  group: apps-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  bauen:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Xcode-Version
+        run: xcodebuild -version && swift --version
+      - name: Tests (ChairsideKit)
+        run: swift test --package-path apps/ChairsideKit
+      - name: Xcode-Projekt erzeugen
+        run: |
+          brew install xcodegen
+          cd apps && xcodegen generate --spec project.yml
+      - name: Mac-App bauen
+        run: |
+          xcodebuild -project apps/Chairside.xcodeproj -scheme ChairsideMac -configuration Debug \
+            -destination 'generic/platform=macOS' CODE_SIGNING_ALLOWED=NO build 2>&1 | grep -E "error:|warning:|BUILD (SUCCEEDED|FAILED)" | grep -v "appintentsmetadataprocessor"
+          exit "${PIPESTATUS[0]}"
+      - name: iPad-App bauen (Simulator)
+        run: |
+          xcodebuild -project apps/Chairside.xcodeproj -scheme ChairsideiPad -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build 2>&1 | grep -E "error:|warning:|BUILD (SUCCEEDED|FAILED)" | grep -v "appintentsmetadataprocessor"
+          exit "${PIPESTATUS[0]}"
