@@ -1,134 +1,169 @@
 ---
 name: Chairside
-description: Lokale KI-Dokumentation für Zahnarztpraxen, im Stil klassischer Praxissoftware
+description: Lokale KI-Dokumentation für Zahnarztpraxen. Mac klar und tabellarisch, iPad im Apple-Standard, Theming pro Ordination.
 colors:
-  primary: "#1F3A5F"
-  background: "#EEF1F4"
+  accent: "#4E7D5B"
+  accent-dark: "#3F6A4B"
+  accent-tint: "#EEF4EF"
+  accent-soft: "#DAE7DD"
+  background: "#F3F4F2"
   surface: "#FFFFFF"
-  line-strong: "#C8D0D9"
-  line-subtle: "#E1E6EB"
-  text: "#1A1A1A"
-  text-muted: "#4F5B66"
-  unclear-bg: "#FFF3C4"
-  unclear-text: "#5A4300"
-  done-bg: "#E3F1E6"
-  done-text: "#1E5B2E"
-  recording: "#B42318"
+  line: "#E5E7E3"
+  line-subtle: "#EEF0EC"
+  text: "#1C2320"
+  text-muted: "#66706A"
+  text-faint: "#8C948F"
+  ipad-background: "#F2F2F7"
+  ipad-separator: "#E3E3E8"
+  status-done-bg: "#E7F3EA"
+  status-done-text: "#276236"
+  status-open-bg: "#FFF2D6"
+  status-open-text: "#7A4D00"
+  status-recording-bg: "#FCE9E7"
+  status-recording: "#B42D25"
+  status-neutral-bg: "#F0F1EF"
+  status-neutral-text: "#4D5650"
+  status-info-bg: "#EAF0FA"
+  status-info-text: "#2D4F8C"
 typography:
   body:
-    fontFamily: "Source Sans 3, system-ui, sans-serif"
+    fontFamily: "SF Pro (Systemschrift), in Mockups Inter"
 rounded:
-  sm: "3px"
-  md: "4px"
+  badge: "12px (Pille)"
+  control: "8px"
+  card: "12px"
+  panel: "14px"
+  ipad-button: "16px"
 components:
   button-primary:
-    backgroundColor: "{colors.primary}"
+    backgroundColor: "{colors.accent}"
     textColor: "{colors.surface}"
-    rounded: "{rounded.md}"
-  button-record:
-    backgroundColor: "{colors.recording}"
+    rounded: "{rounded.control}"
+  button-record-stop:
+    backgroundColor: "{colors.status-recording}"
     textColor: "{colors.surface}"
-    rounded: "{rounded.md}"
+    rounded: "{rounded.ipad-button}"
   card:
     backgroundColor: "{colors.surface}"
-    rounded: "{rounded.md}"
-  badge-unclear:
-    backgroundColor: "{colors.unclear-bg}"
-    textColor: "{colors.unclear-text}"
-    rounded: "{rounded.sm}"
+    rounded: "{rounded.card}"
   badge-done:
-    backgroundColor: "{colors.done-bg}"
-    textColor: "{colors.done-text}"
-    rounded: "{rounded.sm}"
+    backgroundColor: "{colors.status-done-bg}"
+    textColor: "{colors.status-done-text}"
+    rounded: "{rounded.badge}"
+  badge-open:
+    backgroundColor: "{colors.status-open-bg}"
+    textColor: "{colors.status-open-text}"
+    rounded: "{rounded.badge}"
+  badge-recording:
+    backgroundColor: "{colors.status-recording-bg}"
+    textColor: "{colors.status-recording}"
+    rounded: "{rounded.badge}"
 ---
 
 # Design System: Chairside
 
-## Overview
+Entschieden am 6.12.2026 von Alex nach fünf Runden. Ersetzt alle früheren Designregeln (Praxisblau, Source Sans 3, „keine Pillen“, „Die Karteikarte“).
 
-**Creative North Star: "Die Karteikarte"**
+Mockups: Canvas „Chairside – Neues Gesamtkonzept“, Seite „Gewählt: Mac Klar + iPad Apple“. Die Bilder liegen in den Projektdateien unter `design/gewaehlt/`.
 
-Chairside soll aussehen wie seriöse, klassische Praxissoftware: ruhig, dicht genug für die Arbeit an der Zentrale, klar und groß im Behandlungsraum. Vertrauen entsteht durch Ordnung und Zurückhaltung, nicht durch Effekte. Die Software dokumentiert medizinische Gespräche; sie darf nie verspielt oder nach „KI-Produkt“ aussehen.
+## Überblick
 
-**Key Characteristics:**
-- Weiße Flächen auf kühlgrauem Hintergrund, getrennt durch feine Linien.
-- Ein einziger dunkelblauer Akzent für Handlungen und Navigation.
-- Statusfarben nur für Bedeutung: unklar, erledigt, Aufnahme.
-- Kleine Radien (3–4 px), keine Verläufe, keine Pillenformen, keine Emojis.
+**Zwei Geräte, zwei Haltungen, eine Familie.**
 
-## Colors
+- **Mac (Zentrale und Raum-Mac): „Klar“.** So ist man es von Verwaltungssoftware gewohnt: Seitenleiste mit Gruppen, Brotkrumen, großer Seitentitel mit Symbolkachel, Tabellen, Filter, Suche, Export und Status-Badges. *Warum:* Assistenz und Rezeption kennen dieses Muster aus anderer Software und finden sich sofort zurecht. Jeder Bereich ist einen Klick entfernt.
+- **iPad (Behandlungsraum): „Apple-Standard“.** Das iPad sieht aus wie Apples eigene Apps: große Titel, Listen in Gruppen, wenige große Elemente pro Bildschirm, Standard-Steuerelemente. *Warum:* Im Behandlungsraum ist kaum Aufmerksamkeit frei, und man trägt Handschuhe. Weniger auf dem Schirm ist hier besser. Außerdem liefert SwiftUI das fast alles von Haus aus.
 
-Kühle, gedeckte Palette mit einem dunkelblauen Akzent und drei Statusfarben.
+Was beide zusammenhält: **eine Akzentfarbe pro Praxis, dieselben Status-Badges, dieselbe Schrift, dieselben Wörter.**
 
-### Primary
-- **Praxisblau** (#1F3A5F): Primärknöpfe, aktive Navigation, Links, Fokus.
+## Theming pro Ordination
+
+Fest im Kern (in keiner Praxis änderbar):
+- Statusfarben und ihre Bedeutung (siehe unten).
+- Schrift, Größen, Abstände, Radien, Aufbau der Screens.
+
+Pro Praxis einstellbar (einmal bei der Einrichtung, liegt am Zentralserver, alle Geräte laden es beim Start):
+- **Logo** (SVG oder PNG). Ohne Logo: Kachel in Akzentfarbe mit Initialen, z. B. „B“ oder „ZM“.
+- **Praxisname und Ort.**
+- **Akzentfarbe.** Genau eine. Am Mac für Primärknöpfe, aktive Navigation, Symbolkacheln und Auswahl. Am iPad als SwiftUI `.tint`. Abgeleitet werden automatisch: dunkle Stufe (Rahmen, Hover), helle Tönung (Auswahl-Hintergrund) und weiche Stufe (Avatare).
+- **Raumnamen** (z. B. „Raum 1“ oder eigene Namen).
+
+Regeln für die Akzentfarbe: weiße Schrift darauf muss mindestens 4,5 : 1 Kontrast haben. Rot- und Orangetöne werden abgelehnt, weil sie mit „Aufnahme läuft“ verwechselbar sind. Beispiele: Praxis A Salbei `#4E7D5B`, Praxis B Blau `#3B63A6`.
+
+## Farben
+
+### Akzent (pro Praxis)
+- **Akzent** (Standard Salbei #4E7D5B): Primärknopf, aktive Navigation, Symbolkachel im Seitentitel, Zähler-Badges in der Seitenleiste, Auswahlrahmen.
+- **Akzent dunkel** (#3F6A4B), **Akzent Tönung** (#EEF4EF), **Akzent weich** (#DAE7DD): abgeleitet, nie frei gewählt.
 
 ### Neutral
-- **Hintergrund** (#EEF1F4): Seitenhintergrund hinter den Flächen.
-- **Fläche** (#FFFFFF): Karten, Tabellen, Formulare, Dialoge.
-- **Linie kräftig** (#C8D0D9): Eingabefeld-Rahmen, Tabellenköpfe, Trennlinien mit Gewicht.
-- **Linie fein** (#E1E6EB): Zeilentrenner, Kartenränder.
-- **Text** (#1A1A1A): Fließtext und Werte.
-- **Text gedämpft** (#4F5B66): Beschriftungen, Metadaten, Hilfetexte.
+- **Mac:** Hintergrund #F3F4F2, Inhaltsfläche weiß mit Rand #E5E7E3 und 14 px Radius, Zeilentrenner #EEF0EC, Text #1C2320, gedämpft #66706A.
+- **iPad:** Systemfarben. Hintergrund `systemGroupedBackground` (#F2F2F7), Gruppen weiß, Trenner `separator`. Dunkelmodus kommt am iPad über die Systemfarben automatisch mit.
 
-### Status
-- **Unklar** (Hintergrund #FFF3C4, Text #5A4300): Rückfragen und unsichere Stellen, immer mit Zitat.
-- **Erledigt** (Hintergrund #E3F1E6, Text #1E5B2E): freigegebene oder abgeschlossene Einträge.
-- **Aufnahme** (#B42318): ausschließlich für laufende Aufnahme und den Aufnahmeknopf.
+### Status (fest, überall gleich)
+| Status | Hintergrund | Text | Wofür |
+|---|---|---|---|
+| Freigegeben / Gut | #E7F3EA | #276236 | freigegebener Eintrag, Einwilligung erteilt, Mikro gut |
+| Rückfrage / In Freigabe / Einwilligung fehlt | #FFF2D6 | #7A4D00 | alles, was noch eine Handlung braucht |
+| Aufnahme | #FCE9E7 | #B42D25 | nur laufende Aufnahme, mit Punkt davor |
+| Geplant / Bereit | #F0F1EF | #4D5650 | neutraler Zustand |
+| Als Nächstes | #EAF0FA | #2D4F8C | Hinweis auf den nächsten Termin |
+
+Volles Rot (#B42D25 als Fläche) gibt es nur für den „Beenden“-Knopf der Aufnahme und die Jetzt-Linie im Kalender.
 
 ### Named Rules
-**The Status-Is-Meaning Rule.** Gelb, Grün und Rot tragen nur Status. Nie als Dekoration, nie als zweiter Akzent.
-**The Never-Color-Alone Rule.** Jeder Status hat zusätzlich ein Wort oder Symbol.
+**Status-ist-Bedeutung.** Grün, Gelb und Rot tragen nur Status, nie Dekoration. Die Akzentfarbe ist nie ein Status.
+**Nie-nur-Farbe.** Jeder Status hat ein Wort im Badge („Freigegeben“, „Rückfrage“, „Aufnahme“), nie nur einen Punkt.
 
-## Typography
+## Typografie
 
-**Body Font:** Source Sans 3 (mit system-ui, sans-serif)
+**Schrift:** SF Pro (Systemschrift) auf Mac und iPad, mit Dynamic Type. In den Mockups steht Inter als Ersatz, weil SF Pro nur auf Apple-Geräten lizenziert ist.
 
-**Character:** Eine einzige, gut lesbare Grotesk für alles; Hierarchie über Größe und Gewicht, nicht über weitere Schriften.
+- **Mac:** Seitentitel 24 pt halbfett, Kartentitel 14,5 pt halbfett, Text 14 pt, Tabellenkopf 13 pt gedämpft, Gruppenüberschrift in der Seitenleiste 11,5 pt Versalien.
+- **iPad:** `.largeTitle` für „Heute“ und den Namen, `.headline` für Namen in Listen, `.body` mindestens 17 pt. Die Aufnahmezeit groß und leicht (über 100 pt).
+- Zahlen in Zeiten und Tabellen mit gleich breiten Ziffern (`.monospacedDigit()`).
 
 ## Layout
 
-Zwei Kontexte. **Behandlungsraum (iPad):** wenige, sehr große Bedienflächen, aus Armlänge lesbar und mit Handschuhen treffbar; eine Hauptaktion pro Bildschirm. **Zentrale (Mac):** dichter, tabellen- und formularorientiert, mit Seitennavigation.
+### Mac
+- Seitenleiste 252 pt: Praxis-Umschalter (Logo, Name, Ort), Gruppen „Praxisalltag“ (Übersicht, Kalender, Patient:innen, Freigaben), „Dokumentation“ (Einträge, Leistungen, Lernen), „System“ (Räume & Mikros, Einstellungen), unten die angemeldete Person.
+- Inhaltsfläche: Brotkrumen und Aktionen oben, darunter Titel mit Symbolkachel, dann Inhalt.
+- Kennzahlen-Karten nur, wo sie zu einer Handlung führen (z. B. „Warten auf Freigabe 3“). Höchstens vier, ohne Diagramme.
+- **Kalender:** Tagesansicht mit Räumen als Spalten, Termine mit Status-Badge, rote Jetzt-Linie.
+- **Patientenakte:** Kachelraster: Stammdaten, Einwilligung & Hinweise, Termine, Zahnschema (FDI, markierte Zähne), Leistungen, Einträge als Tabelle.
+- **Freigabe:** links die offenen Einträge, rechts der Eintrag. Rückfrage oben als gelber Block mit Frage, wörtlichem Zitat, Zeitstempel und Antwortknöpfen. Jedes Feld zeigt sein Zitat klein und kursiv darunter. Unten „Mit Touch ID freigeben“, gesperrt, solange eine Rückfrage offen ist.
 
-## Elevation & Depth
+### iPad
+- Geteilte Ansicht: links der Tag als Liste („Heute“, gruppiert in erledigt / jetzt / später), rechts die gewählte Person.
+- Eine Hauptaktion pro Bildschirm, ganz unten: „Aufnahme starten“, mindestens 96 pt hoch, volle Breite. Darunter höchstens eine Nebenaktion.
+- **Aufnahme:** Name, laufende Zeit, Pegel, Status der zwei Mikros, unten zwei Knöpfe „Pause“ und „Beenden“, je mindestens 96 pt hoch.
+- **Anmeldung:** runde Personen-Avatare in einer Reihe, darunter Code-Eingabe mit runden Zifferntasten wie beim iPad-Sperrbildschirm. Am Mac dieselbe Logik als Karte mit Personenkacheln und PIN-Feld.
+- Mindestgröße für alles Tippbare im Behandlungsraum: 64 pt, Hauptaktionen 96 pt.
 
-Flach. Tiefe entsteht durch weiße Flächen auf grauem Hintergrund und feine Linien, nicht durch Schatten.
+## Formen und Tiefe
 
-## Shapes
+- Radien: Badges als Pille (12 pt), Steuerelemente 8 pt, Karten 12 pt, Inhaltsfläche 14 pt, große iPad-Knöpfe 16 pt oder Kapsel.
+- Flach. Tiefe entsteht durch weiße Flächen auf grauem Hintergrund und feine Linien. Höchstens ein sehr leichter Schatten am aktiven Seitenleisten-Eintrag.
 
-Kleine, gleichmäßige Radien: 3 px für Badges und kleine Elemente, 4 px für Knöpfe, Felder und Karten. Keine Pillen, keine runden Knöpfe außer wo die Form selbst Bedeutung hat.
+## Komponenten
 
-## Components
+- **Primärknopf:** Akzent, weiße Schrift, 36 pt hoch (Mac).
+- **Sekundärknopf:** weiß mit Rand #E5E7E3.
+- **Filter-Chips:** wie Sekundärknopf, aktiv in Akzent. Zähler als kleine Zahl im Chip.
+- **Tabelle:** Kopfzeile auf #F7F8F6 mit abgerundeten Enden, Zeilen mit feiner Trennlinie, Status als Badge, Aktionen hinter „…“.
+- **Status-Badge:** Pille mit Hintergrund, Text und feinem Rand in der Statusfarbe.
+- **Rückfrage (Kernkomponente):** gelber Block mit Symbol, Frage in fett, Zitat kursiv mit Zeitstempel, Antworten als Knöpfe (konkrete Antworten zuerst, dann „Anderer Zahn“, „Nicht dokumentieren“).
+- **Avatar:** Initialen auf Akzent weich (Mac) bzw. grau (iPad, wie in Kontakte).
 
-### Buttons
-- **Shape:** 4 px Radius.
-- **Primary:** Praxisblau, weißer Text.
-- **Aufnahme:** Aufnahme-Rot, weißer Text, nur zum Starten/Stoppen der Aufnahme.
-- **Secondary:** weiße Fläche mit kräftiger Linie, Text in Praxisblau.
+## Do's und Don'ts
 
-### Cards / Containers
-- **Corner Style:** 4 px.
-- **Background:** Weiß auf Hintergrundgrau.
-- **Shadow Strategy:** keine; siehe Elevation.
-- **Border:** feine Linie (#E1E6EB).
+### Do
+- **Do** am Mac das bekannte Verwaltungs-Muster einhalten und am iPad SwiftUI-Standardelemente nehmen, statt eigene zu bauen.
+- **Do** Rückfragen immer mit wörtlichem Zitat und Zeitstempel zeigen.
+- **Do** Platzhalter für Patientendaten, Positionsnummern (`POS-0000`) und Tarife verwenden.
 
-### Inputs / Fields
-- **Style:** weiß, kräftige Linie (#C8D0D9), 4 px Radius.
-- **Focus:** Rahmen in Praxisblau.
-
-### Rückfrage (Signature Component)
-Gelb hinterlegter Block (Unklar-Farben) mit der Frage, dem wörtlichen Zitat aus dem Gespräch und klaren Antwortmöglichkeiten.
-
-## Do's and Don'ts
-
-### Do:
-- **Do** Praxisblau sparsam einsetzen, für Handlungen und aktive Zustände.
-- **Do** Platzhalter für Patientendaten, Positionsnummern und Tarife klar als Platzhalter erkennbar machen.
-- **Do** im Behandlungsraum große Ziele und kurze Texte verwenden.
-
-### Don't:
-- **Don't** Verläufe, Glows, Glasmorphismus oder „KI-Funkeln“ verwenden.
-- **Don't** Pillenformen oder Radien über 4 px verwenden.
+### Don't
+- **Don't** Verläufe, Glows, Glas-Effekte oder „KI-Funkeln“ verwenden.
+- **Don't** Diagramme oder Kennzahlen ohne Handlung zeigen.
+- **Don't** Statusfarben als Akzent oder Dekoration verwenden.
 - **Don't** Emojis verwenden.
-- **Don't** Statusfarben dekorativ einsetzen.
-- **Don't** Schatten als Gestaltungsmittel einsetzen.
+- **Don't** am iPad mehr als eine Hauptaktion pro Bildschirm zeigen.
