@@ -95,12 +95,41 @@ class PruefungEinstellungen:
 
 
 @dataclass
+class ServerEinstellungen:
+    """Phase 2: Zentralserver (Plan 8, 9). Zeiten in Minuten bzw. Tagen."""
+
+    daten_ordner: str = "../daten/server"  # DB, Hauptschlüssel, Audio, Zertifikate; nie ins Repo
+    host: str = "0.0.0.0"
+    port: int = 8443
+    praxis_name: str = "Praxis Platzhalter"
+    sitzung_ipad_min: int = 15
+    sitzung_mac_min: int = 60
+    pin_laenge: int = 6
+    # Argon2id laut Plan 8.3: 64 MiB, 3 Durchläufe, 1 Thread
+    pin_argon_speicher_kib: int = 65536
+    pin_argon_zeit: int = 3
+    pin_sperre_nach: int = 5
+    pin_sperre_min: int = 5
+    pin_dauerhaft_nach: int = 10
+    kopplungscode_min: int = 10
+    challenge_s: int = 60
+    # Löschfristen (Plan 9.4, Vorschlag, Anwalt prüfen)
+    frist_inhalte_tage: int = 30
+    frist_abbruch_tage: int = 7
+    frist_audio_tage: int = 7
+    # Worker im selben Prozess wie die API (Entwicklung). Auf dem Server eigener Prozess (Plan 2.1).
+    worker_eingebaut: bool = True
+    worker_takt_s: float = 1.0
+
+
+@dataclass
 class Einstellungen:
     vad: VadEinstellungen = field(default_factory=VadEinstellungen)
     kanal: KanalEinstellungen = field(default_factory=KanalEinstellungen)
     asr: AsrEinstellungen = field(default_factory=AsrEinstellungen)
     llm: LlmEinstellungen = field(default_factory=LlmEinstellungen)
     pruefung: PruefungEinstellungen = field(default_factory=PruefungEinstellungen)
+    server: ServerEinstellungen = field(default_factory=ServerEinstellungen)
     # Praxis-Glossar: geht in den Whisper-Kontext und in den Prompt (Platzhalter, mit der Praxis ergänzen)
     glossar: list[str] = field(
         default_factory=lambda: [
