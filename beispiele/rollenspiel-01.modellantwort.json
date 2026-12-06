@@ -1,0 +1,32 @@
+{
+  "schema_version": "1.0",
+  "anlass": {"text": "Schmerzen unten links seit einer Woche, vor allem bei Kälte",
+             "belege": [{"abschnitt": "a-0002", "zitat": "Unten links tut mir seit einer Woche was weh"}]},
+  "anamnese_aenderungen": [{"text": "neues Blutdruckmittel seit zwei Monaten (Platzhalter A)",
+             "belege": [{"abschnitt": "a-0004", "zitat": "seit zwei Monaten ein Blutdruckmittel, Platzhalter A"}]}],
+  "befunde": [
+    {"zahn_fdi": "36", "flaechen": ["M", "O"], "beschreibung": "Füllung undicht, Karies mesial-okklusal",
+     "belege": [{"abschnitt": "a-0006", "zitat": "Die Füllung auf dem Sechser unten links ist undicht"}]},
+    {"zahn_fdi": "26", "flaechen": [], "beschreibung": "Zahn schaut nicht gut aus",
+     "belege": [{"abschnitt": "a-0013", "zitat": "Oben der Sechser schaut auch nicht gut aus"}]}
+  ],
+  "therapie": [
+    {"typ": "fuellung", "zahn_fdi": "36", "flaechen": ["M", "O"], "material": "Komposit",
+     "anaesthesie": {"art": "Leitung", "praeparat": "Platzhalter B", "menge": "1 Karpule"},
+     "beschreibung": "Kompositfüllung erneuert",
+     "belege": [{"abschnitt": "a-0012", "zitat": "die Kompositfüllung auf sechsunddreißig mesial-okklusal ist fertig"},
+                {"abschnitt": "a-0011", "zitat": "Leitungsanästhesie unten links mit Platzhalter B, eine Karpule"}]},
+    {"typ": "wurzelbehandlung", "zahn_fdi": "36", "flaechen": [], "material": null, "anaesthesie": null,
+     "beschreibung": "Wurzelbehandlung empfohlen",
+     "belege": [{"abschnitt": "a-0009", "zitat": "kann später eine Wurzelbehandlung nötig werden"}]}
+  ],
+  "aufklaerung": [
+    {"thema": "Füllung", "inhalt": "danach einige Tage empfindlich möglich, bei tiefer Karies später Wurzelbehandlung möglich",
+     "patient_reaktion": "einverstanden",
+     "belege": [{"abschnitt": "a-0009", "zitat": "Es kann danach ein paar Tage empfindlich sein"},
+                {"abschnitt": "a-0010", "zitat": "Ja, passt, machen wir das."}]}
+  ],
+  "folgetermin": {"wann": "in 3–4 Wochen", "zweck": "Kontrolle",
+                  "belege": [{"abschnitt": "a-0014", "zitat": "in drei, vier Wochen zur Kontrolle"}]},
+  "nicht_zuordenbar": []
+}

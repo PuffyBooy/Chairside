@@ -1,0 +1,25 @@
+name: server
+
+on:
+  pull_request:
+    paths: ["server/**", ".github/workflows/server.yml", "beispiele/**"]
+  push:
+    branches: [main]
+    paths: ["server/**", ".github/workflows/server.yml", "beispiele/**"]
+
+# Modelle und Golden Set laufen NIE hier, nur lokal (Plan 12.7).
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync --frozen
+      - run: uv run ruff check chairside tests
+      - run: uv run ruff format --check chairside tests
+      - run: uv run mypy
+      - run: uv run pytest -q
+      - run: uv run chairside regeln

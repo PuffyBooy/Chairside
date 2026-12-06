@@ -1,0 +1,20 @@
+{
+  "hinweis": "Erfundenes Rollenspiel. Keine echten Personen, Präparate als Platzhalter.",
+  "abschnitte": [
+    {"sprecher": "arzt", "text": "Grüß Gott, was führt Sie heute zu uns?"},
+    {"sprecher": "patient", "text": "Unten links tut mir seit einer Woche was weh, vor allem bei Kaltem."},
+    {"sprecher": "arzt", "text": "Nehmen Sie seit dem letzten Mal neue Medikamente?"},
+    {"sprecher": "patient", "text": "Ja, seit zwei Monaten ein Blutdruckmittel, Platzhalter A."},
+    {"sprecher": "arzt", "text": "Gut, dann schauen wir uns das an. Mund bitte weit auf."},
+    {"sprecher": "arzt", "text": "Die Füllung auf dem Sechser unten links ist undicht, mesial-okklusal sieht man Karies."},
+    {"sprecher": "arzt", "text": "Kälte ist positiv, der Zahn ist vital."},
+    {"sprecher": "arzt", "text": "Ich würde die alte Füllung rausmachen und eine neue Kompositfüllung machen, mesial und okklusal. Ist das für Sie in Ordnung?"},
+    {"sprecher": "arzt", "text": "Es kann danach ein paar Tage empfindlich sein, und wenn die Karies sehr tief ist, kann später eine Wurzelbehandlung nötig werden."},
+    {"sprecher": "patient", "text": "Ja, passt, machen wir das."},
+    {"sprecher": "arzt", "text": "Dann gebe ich Ihnen eine Leitungsanästhesie unten links mit Platzhalter B, eine Karpule."},
+    {"sprecher": "arzt", "text": "So, die Kompositfüllung auf sechsunddreißig mesial-okklusal ist fertig. Beißen Sie mal zusammen."},
+    {"sprecher": "arzt", "text": "Oben der Sechser schaut auch nicht gut aus, den schauen wir uns beim nächsten Mal an."},
+    {"sprecher": "arzt", "text": "Kommen Sie bitte in drei, vier Wochen zur Kontrolle."},
+    {"sprecher": "patient", "text": "Mach ich, danke."}
+  ]
+}

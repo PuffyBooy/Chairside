@@ -1,0 +1,151 @@
+"""Einstellungen. Eine TOML-Datei pro Installation; alles hat einen Standardwert.
+
+Alle Schwellen stehen hier, damit sie in M0/M1 auf echten Aufnahmen eingestellt werden können,
+ohne Code zu ändern.
+"""
+
+from __future__ import annotations
+
+import tomllib
+from dataclasses import dataclass, field, fields, is_dataclass
+from pathlib import Path
+from typing import Any
+
+
+@dataclass
+class VadEinstellungen:
+    verfahren: str = "silero"  # "silero" oder "energie"; fällt auf "energie" zurück, wenn silero fehlt
+    schwelle: float = 0.5
+    min_sprechdauer_ms: int = 250
+    min_pause_ms: int = 700
+    max_abschnitt_s: float = 25.0
+    hochpass_hz: float = 80.0
+    # nur Energie-VAD: Sprache, wenn ein Rahmen so viele dB über dem Grundrauschen liegt
+    energie_ueber_rauschen_db: float = 12.0
+
+
+@dataclass
+class KanalEinstellungen:
+    links: str = "arzt"
+    rechts: str = "patient"
+    dominanz_db: float = 6.0
+
+
+@dataclass
+class AsrEinstellungen:
+    modell: str = "mlx-whisper"
+    erlaubte_sprachen: list[str] = field(default_factory=lambda: ["de", "en"])
+    standard_sprache: str = "de"
+    temperaturen: list[float] = field(default_factory=lambda: [0.0, 0.2, 0.4])
+    max_compression_ratio: float = 2.4
+    # Halluzinationsfilter (Plan 6.3)
+    verwerfen_no_speech_prob: float = 0.6
+    verwerfen_avg_logprob: float = -1.0
+    floskeln: list[str] = field(
+        default_factory=lambda: [
+            "Untertitel im Auftrag des ZDF",
+            "Untertitel der Amara.org-Community",
+            "Vielen Dank fürs Zuschauen",
+            "Vielen Dank für's Zuschauen",
+            "Bis zum nächsten Mal",
+            "Thanks for watching",
+            "Copyright WDR",
+        ]
+    )
+
+
+@dataclass
+class LlmEinstellungen:
+    # "ollama:<modell>", "openai:<modell>" (z. B. mlx_lm.server) oder "fake:<datei>"
+    modell: str = "ollama:qwen3.5:9b"
+    url: str = "http://127.0.0.1:11434"
+    timeout_s: float = 180.0
+    max_ausgabe_token: int = 4000
+    kontext_token: int = 16384
+    denkmodus: bool = False
+
+
+@dataclass
+class PruefungEinstellungen:
+    zitat_min_woerter: int = 3
+    zitat_min_aehnlichkeit: float = 90.0
+    belegdeckung_min: float = 0.6
+    asr_unsicher_logprob: float = -0.8
+    sprecher_sicherheit_min: float = 0.4
+    max_vergessen_rueckfragen: int = 3
+    max_sichtbare_rueckfragen: int = 7
+    leer_ab_sekunden_arztsprache: float = 120.0
+    # V8: Pflichtangaben je Therapietyp (Praxis-Einstellung, Platzhalter)
+    pflicht_aufklaerung_bei: list[str] = field(default_factory=lambda: ["extraktion", "wurzelbehandlung"])
+    pflicht_praeparat_bei_anaesthesie: bool = True
+    verbotene_formulierungen: list[str] = field(
+        default_factory=lambda: [
+            "empfohlen",
+            "empfehle",
+            "empfehlung",
+            "sollte",
+            "indiziert",
+            "wahrscheinlich",
+            "verdacht auf",
+            "prognose",
+            "vermutlich",
+            "ratsam",
+        ]
+    )
+
+
+@dataclass
+class Einstellungen:
+    vad: VadEinstellungen = field(default_factory=VadEinstellungen)
+    kanal: KanalEinstellungen = field(default_factory=KanalEinstellungen)
+    asr: AsrEinstellungen = field(default_factory=AsrEinstellungen)
+    llm: LlmEinstellungen = field(default_factory=LlmEinstellungen)
+    pruefung: PruefungEinstellungen = field(default_factory=PruefungEinstellungen)
+    # Praxis-Glossar: geht in den Whisper-Kontext und in den Prompt (Platzhalter, mit der Praxis ergänzen)
+    glossar: list[str] = field(
+        default_factory=lambda: [
+            "Komposit",
+            "Füllung",
+            "Karies",
+            "mesial",
+            "distal",
+            "okklusal",
+            "bukkal",
+            "lingual",
+            "palatinal",
+            "Leitungsanästhesie",
+            "Infiltrationsanästhesie",
+            "Wurzelbehandlung",
+            "Extraktion",
+            "Krone",
+            "Abdruck",
+            "Mundhygiene",
+            "Zahnstein",
+            "Röntgen",
+            "Provisorium",
+        ]
+    )
+
+
+def _setze(ziel: Any, werte: dict[str, Any], pfad: str = "") -> None:
+    namen = {f.name for f in fields(ziel)}
+    for schluessel, wert in werte.items():
+        if schluessel not in namen:
+            raise ValueError(f"Unbekannte Einstellung: {pfad}{schluessel}")
+        aktuell = getattr(ziel, schluessel)
+        if is_dataclass(aktuell) and isinstance(wert, dict):
+            _setze(aktuell, wert, f"{pfad}{schluessel}.")
+        else:
+            setattr(ziel, schluessel, wert)
+
+
+def lade_einstellungen(datei: Path | None = None) -> Einstellungen:
+    """Lädt Standardwerte und überschreibt sie mit der TOML-Datei, falls angegeben oder vorhanden."""
+    einst = Einstellungen()
+    if datei is None:
+        kandidat = Path("chairside.toml")
+        datei = kandidat if kandidat.exists() else None
+    if datei is not None:
+        with open(datei, "rb") as f:
+            _setze(einst, tomllib.load(f))
+    return einst

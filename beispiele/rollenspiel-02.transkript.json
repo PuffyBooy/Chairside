@@ -1,0 +1,14 @@
+{
+  "hinweis": "Erfundenes Rollenspiel für `chairside testaudio`. Keine echten Personen, Präparate als Platzhalter.",
+  "abschnitte": [
+    {"sprecher": "arzt", "text": "So, heute ist der Weisheitszahn dran, oder?"},
+    {"sprecher": "patient", "text": "Ja, der hinten unten rechts drückt schon seit Wochen."},
+    {"sprecher": "arzt", "text": "Auf dem Röntgen sieht man, der Achter unten rechts ist teilretiniert und das Zahnfleisch drüber ist entzündet."},
+    {"sprecher": "arzt", "text": "Ich erkläre Ihnen kurz die Risiken: Schwellung, Nachblutung, und selten ein Taubheitsgefühl an der Lippe, weil der Nerv in der Nähe liegt."},
+    {"sprecher": "patient", "text": "Okay, das passt, ich will ihn los sein."},
+    {"sprecher": "arzt", "text": "Gut. Leitungsanästhesie unten rechts mit Platzhalter B, zwei Karpulen."},
+    {"sprecher": "arzt", "text": "Achtundvierzig ist draußen, vollständig, ich nähe mit zwei Einzelknopfnähten."},
+    {"sprecher": "arzt", "text": "Heute bitte nicht mehr rauchen und nur kalt essen. In einer Woche ziehen wir die Fäden."},
+    {"sprecher": "patient", "text": "Alles klar, danke."}
+  ]
+}
