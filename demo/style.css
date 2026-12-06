@@ -399,7 +399,7 @@ button.kennzahl:hover { border-color: var(--akzent); }
 .person.aktiv { color: var(--text); font-weight: 600; }
 .person.aktiv .rund { box-shadow: 0 0 0 4px #fff, 0 0 0 7px var(--akzent); }
 .pin-text { font-size: 18px; margin-bottom: 14px; min-height: 24px; }
-.punkte { display: flex; gap: 22px; margin-bottom: 26px; }
+.punkte { display: flex; gap: 18px; margin-bottom: 26px; }
 .punkte i { width: 16px; height: 16px; border-radius: 50%; border: 1.5px solid var(--text); }
 .punkte i.voll { background: var(--text); }
 .punkte.wackeln { animation: wackeln .35s; }
@@ -440,3 +440,93 @@ button.kennzahl:hover { border-color: var(--akzent); }
   .leiste-hinweis { flex-basis: 100%; order: 3; }
   .tipp { font-size: 13px; }
 }
+
+/* ---------- Ergänzungen: Raumgeräte, Bearbeiten, Kartei-Text ---------- */
+.gedaempft { color: var(--text-gedaempft); font-size: 13.5px; }
+.link-knopf { border: 0; background: none; color: var(--akzent); font-weight: 500; font-size: 13.5px; padding: 4px 6px; border-radius: 6px; display: inline-flex; align-items: center; }
+.link-knopf:hover { background: var(--akzent-toenung); }
+.link-knopf.rot { color: var(--aufnahme); }
+.link-knopf.rot:hover { background: var(--aufnahme-bg); }
+.knopf.gross { height: 48px; padding: 0 20px; font-size: 16px; border-radius: 10px; }
+.knopf.stopp { background: var(--aufnahme); border-color: var(--aufnahme); color: #fff; }
+.knopf.stopp:hover:not(:disabled) { background: #9A241D; }
+.feld { grid-template-columns: 150px 1fr 32px; align-items: start; }
+.leistung-zeile { display: flex; align-items: center; gap: 8px; padding: 3px 0; }
+.leistung-zeile .badge { margin-left: 0; }
+.leistung-zeile.gestrichen > span:first-child { text-decoration: line-through; color: var(--text-blass); }
+.rueckfrage + .rueckfrage, .rueckfrage + .beantwortet, .beantwortet + .beantwortet { margin-top: 10px; }
+.rueckfrage-nur { margin: 0; font-size: 14px; color: var(--offen-text); }
+.rueckfrage.gross .rueckfrage-antworten button { min-height: 64px; min-width: 96px; font-size: 18px; border-radius: 12px; }
+.anderer { display: flex; gap: 8px; align-items: center; margin-top: 10px; }
+.anderer input { width: 70px; height: 36px; border: 1px solid #EBD6A6; border-radius: 8px; padding: 0 10px; font: inherit; margin-left: 6px; }
+.beantwortet span b { font-weight: 650; }
+.eintrag-fuss.spalte { display: block; }
+.kartei { width: 100%; }
+.kartei-kopf { display: flex; gap: 10px; align-items: baseline; margin-bottom: 8px; }
+.kartei-kopf span { font-size: 13.5px; color: var(--text-gedaempft); }
+.kartei pre { margin: 0 0 10px; background: #fff; border: 1px solid var(--linie); border-radius: 8px; padding: 10px 12px; font: 13px/1.5 ui-monospace, "SF Mono", Menlo, monospace; white-space: pre-wrap; max-height: 150px; overflow: auto; }
+.kartei-knoepfe { display: flex; gap: 8px; justify-content: flex-end; }
+.punkt-rot { margin-left: auto; width: 9px; height: 9px; border-radius: 50%; background: var(--aufnahme); }
+.person-unten { border: 0; border-top: 1px solid var(--linie); background: none; text-align: left; width: 100%; cursor: pointer; border-radius: 0; }
+.person-unten:hover { background: rgba(255,255,255,.6); }
+.person-unten > span:last-child > span { display: block; }
+.geraet-marke { font-size: 11px; color: var(--text-blass); border: 1px solid var(--linie); border-radius: 6px; padding: 1px 5px; margin-left: 4px; }
+.einstellungen-raster { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; align-items: start; }
+.einstellungen-raster .theming { grid-template-columns: 1fr; margin-top: 10px; }
+.wahl-gruppe { display: flex; flex-direction: column; gap: 8px; margin: 6px 0 10px; }
+.wahl { display: flex; gap: 12px; align-items: flex-start; text-align: left; border: 1px solid var(--linie); background: #fff; border-radius: 10px; padding: 12px 14px; }
+.wahl b { display: block; font-size: 14.5px; font-weight: 600; }
+.wahl small { color: var(--text-gedaempft); font-size: 13px; }
+.wahl-punkt { flex: none; width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid #B8BEB9; margin-top: 2px; }
+.wahl.aktiv { border-color: var(--akzent); box-shadow: 0 0 0 1px var(--akzent) inset; }
+.wahl.aktiv .wahl-punkt { border: 5px solid var(--akzent); }
+.wahl.gross { padding: 14px 16px; min-height: 64px; }
+.wahl.gross b { font-size: 17px; }
+.liste-karten .nav-gruppe { margin: 6px 2px 0; }
+.raum-panel .eintrag-koerper { flex: 0 0 auto; }
+.raum-panel .eintrag-fuss { margin-top: auto; }
+.raum-panel .eintrag-fuss p { margin: 0; }
+.raum-zurueck { margin-bottom: 12px; }
+.raum-aufnahme { padding: 20px 28px; flex: 1; display: flex; flex-direction: column; align-items: center; }
+.aufnahme-zeit.mac { font-size: 96px; margin: 6px 0 16px; }
+.pegel-liste { width: 100%; max-width: 640px; background: var(--ipad-hintergrund); border-radius: 12px; }
+.mac .pegel-liste { background: #F7F8F6; border: 1px solid var(--linie); }
+.pegel-zeile { display: grid; grid-template-columns: 20px 170px 1fr auto; gap: 12px; align-items: center; padding: 0 16px; height: 52px; border-bottom: 1px solid var(--ipad-trenner); font-size: 16px; }
+.pegel-zeile:last-child { border-bottom: 0; }
+.pegel-balken { height: 10px; border-radius: 5px; background: #E1E3E0; overflow: hidden; }
+.pegel-balken i { display: block; height: 100%; width: 0; background: var(--ok-text); border-radius: 5px; transition: width .12s; }
+.ipad-pegel { width: 680px; margin-top: 10px; }
+.ipad-verwerfen { border: 0; background: none; color: var(--aufnahme); font-size: 16px; margin-top: 16px; padding: 10px; }
+.schritte { background: var(--ipad-hintergrund); border-radius: 12px; }
+.mac .schritte { background: #F7F8F6; border: 1px solid var(--linie); }
+.mac-anmeldung { height: 100%; display: grid; place-items: center; background: var(--hintergrund); }
+.anmelde-karte { background: #fff; border: 1px solid var(--linie); border-radius: 16px; padding: 30px 36px; width: 760px; text-align: center; }
+.anmelde-karte h1 { font-size: 22px; margin: 18px 0 16px; }
+.anmelde-personen { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin-bottom: 18px; }
+.anmelde-person { border: 1px solid var(--linie); background: #fff; border-radius: 12px; padding: 14px 8px; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.anmelde-person .avatar { width: 46px; height: 46px; font-size: 16px; }
+.anmelde-person b { font-size: 13.5px; font-weight: 600; }
+.anmelde-person small { font-size: 12px; color: var(--text-gedaempft); }
+.anmelde-person.aktiv { border-color: var(--akzent); box-shadow: 0 0 0 1px var(--akzent) inset; background: var(--akzent-toenung); }
+.pin-form { display: flex; gap: 8px; justify-content: center; align-items: center; margin: 6px 0 10px; }
+.pin-form label { font-size: 14px; color: var(--text-gedaempft); }
+.pin-form input { width: 170px; height: 38px; border: 1px solid var(--linie); border-radius: 8px; padding: 0 12px; font: inherit; letter-spacing: .3em; }
+.gruppe-titel { font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: #8E8E93; margin: 14px 4px 6px; }
+.ipad-links .gruppe-titel:first-of-type { margin-top: 4px; }
+.ipad-hinweis { margin: 0; color: #6C6C70; font-size: 15px; text-align: center; }
+.ipad-link { border: 0; background: none; color: var(--akzent); font-size: 16px; padding: 8px 4px; flex: none; }
+.ipad-felder .z { display: flex; align-items: flex-start; gap: 12px; }
+.ipad-felder .z-text { flex: 1; }
+.ipad-eintrag-fuss { padding: 10px 120px 20px; display: flex; flex-direction: column; gap: 10px; }
+.ipad-eintrag-knoepfe { display: grid; grid-template-columns: 2fr 1fr; gap: 12px; }
+.ipad-eintrag-knoepfe .ipad-haupt, .ipad-eintrag-knoepfe .ipad-neben { height: 80px; }
+.dialog .gesagt { background: #F7F8F6; border-radius: 10px; padding: 10px 12px; margin-bottom: 12px; }
+.dialog .gesagt small { display: block; font-size: 12px; color: var(--text-blass); text-transform: uppercase; letter-spacing: .04em; }
+.feld-label { display: block; font-size: 13px; color: var(--text-gedaempft); margin-bottom: 4px; }
+.dialog textarea { width: 100%; font: inherit; font-size: 15px; border: 1px solid var(--linie); border-radius: 8px; padding: 10px 12px; resize: vertical; }
+.pin-dialog { max-width: 420px; text-align: center; }
+.pin-dialog .punkte { justify-content: center; }
+.pin-dialog .tasten { justify-content: center; grid-template-columns: repeat(3, 72px); gap: 12px 22px; }
+.pin-dialog .taste { width: 72px; height: 72px; font-size: 28px; }
+.ipad-blatt { max-width: 560px; background: var(--ipad-hintergrund); }
+.ipad-blatt .gruppe { background: #fff; }
