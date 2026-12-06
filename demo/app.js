@@ -75,24 +75,30 @@ function anfangsZustand() {
       { id: "t1", raum: 1, behandler: "eb", slot: 0, dauer: 1, name: "Josef Beispiel", was: "Kontrolle", status: "freigegeben" },
       { id: "t2", raum: 1, behandler: "eb", slot: 1, dauer: 1, name: "Maria Platzhalter", was: "Mundhygiene", status: "freigegeben" },
       { id: "t3", raum: 1, behandler: "eb", slot: 2, dauer: 1, name: "Lena Test", was: "Füllung", status: "eintrag" },
-      { id: "t4", raum: 1, behandler: "eb", slot: 3, dauer: 1, name: "Anna Muster", was: "Kontrolle Füllung 36", status: "geplant", patient: true, letzter: "12.11. · Füllung 36" },
+      { id: "t4", raum: 1, behandler: "eb", slot: 3, dauer: 1, name: "Anna Muster", was: "Kontrolle Füllung 36", status: "geplant", patient: true, letzter: { datum: "12.11.2026", wer: "Dr. Eva Beispiel", text: "Karies 36 MO, Kompositfüllung. Über Empfindlichkeit aufgeklärt, zugestimmt. Kontrolle in 4 Wochen." } },
       { id: "t5", raum: 1, behandler: "eb", slot: 4, dauer: 2, name: "Franz Exempel", was: "Wurzelbehandlung", status: "geplant" },
       { id: "t6", raum: 1, behandler: "eb", slot: 6, dauer: 1, name: "Ines Normal", was: "Beratung", status: "einwilligung" },
       { id: "t7", raum: 2, behandler: "mm", slot: 1, dauer: 2, name: "Ben Kopie", was: "Krone Präparation", status: "freigegeben" },
-      { id: "t8", raum: 2, behandler: "mm", slot: 3, dauer: 2, name: "Paul Probe", was: "Extraktion 48", status: "geplant", letzter: "03.10. · Kontrolle" },
+      { id: "t8", raum: 2, behandler: "mm", slot: 3, dauer: 2, name: "Paul Probe", was: "Extraktion 48", status: "geplant", letzter: { datum: "03.10.2026", wer: "Dr. Max Muster", text: "Kontrolle. Weisheitszahn 48 halb durchgebrochen, drückt zeitweise. Entfernung besprochen, Termin vereinbart." } },
       { id: "t9", raum: 2, behandler: "mm", slot: 5, dauer: 2, name: "Karl Entwurf", was: "Implantat Beratung", status: "geplant" },
       { id: "t10", raum: 3, behandler: "lm", slot: 0, dauer: 2, name: "Tina Beispiel", was: "Prophylaxe", status: "freigegeben" },
       { id: "t11", raum: 3, behandler: "lm", slot: 5, dauer: 2, name: "Hanna Modell", was: "Prophylaxe", status: "einwilligung" },
       { id: "t12", raum: 3, behandler: "lm", slot: 8, dauer: 1, name: "Georg Vorlage", was: "Prophylaxe", status: "geplant" },
     ],
     eintraege: [lenaEintrag(), ottoEintrag()],
+    // Aufgaben für die Assistenz: entstehen erst bei der Freigabe aus dem Eintrag
+    aufgaben: [
+      { id: "a-1", art: "labor", text: "Abdruck ins Labor (Schiene)", frist: null, vorschlag: null, name: "Josef Beispiel", wer: "eb", datum: "08.12.2026", erledigt: false },
+      { id: "a-2", art: "kostenvoranschlag", text: "Kostenvoranschlag Krone 46 schicken", frist: null, vorschlag: null, name: "Ben Kopie", wer: "mm", datum: "08.12.2026", erledigt: false },
+      { id: "a-3", art: "termin", text: "Termin vereinbaren: Kontrolle", frist: "in einem halben Jahr", vorschlag: "08.06.2027", name: "Maria Platzhalter", wer: "eb", datum: "08.12.2026", erledigt: true, erledigtVon: "sv" },
+    ],
     heuteFreigegeben: 5,
     raum: {
       ipad: raumGeraet(1),
       imac: raumGeraet(2),
     },
     mac: {
-      zentrale: { user: "eb", ansicht: "kalender", eintrag: "e-lena", filter: "offen" },
+      zentrale: { user: "eb", ansicht: "kalender", eintrag: "e-lena", filter: "offen", aufgabenErledigt: false },
       imac: { ansicht: "raum", eintrag: null, filter: "offen" },
     },
     anderer: null, // offene Freitext-Antwort „Anderer Zahn“: { eintrag, rf }
@@ -107,21 +113,27 @@ function lenaEintrag() {
     id: "e-lena", termin: "t3", behandler: "eb", name: "Lena Test", zeit: "09:00", raum: "Raum 1", dauer: "24 Min.",
     kopf: "08.12.2026, 09:00–09:24 · Raum 1 · Dr. Eva Beispiel", status: "offen",
     felder: [
+      feld("Kurzfassung", "Füllung 16 O mit Randspalt, mit Komposit erneuert. Über Empfindlichkeit aufgeklärt. Melden bei Beschwerden.", "Des mach ma glei neu, mit Komposit."),
       feld("Anlass", "Kälteempfindlich oben rechts", "Bei was Kaltem ziagt's oben rechts recht."),
       feld("Anamnese", "Keine Änderungen", "Sonst is alles beim Alten."),
       feld("Befund 16 O", "Füllung mit Randspalt", "Beim Sechser oben is a Spalt bei der Füllung."),
       feld("Therapie 16 O", "Kompositfüllung", "Des mach ma glei neu, mit Komposit."),
-      feld("Aufklärung", "Mögliche Empfindlichkeit einige Tage", "Kann sein, dass es a paar Tag empfindlich is."),
+      feld("Aufklärung", "Füllung 16 erneuern", "Des mach ma glei neu, mit Komposit."),
+      feld("Aufklärung · Risiko", "Einige Tage empfindlich möglich", "Kann sein, dass es a paar Tag empfindlich is."),
+      feld("Aufklärung · Frage", "„Darf i nachher glei was essen?“ – nach zwei Stunden", "Darf i nachher glei was essen? – In zwa Stund."),
+      feld("Aufklärung · Entscheidung", "offen (Rückfrage)", null),
       feld("Folgetermin", "Bei Bedarf", "Wenn's no weh tuat, meldn S' Ihna."),
     ],
+    aufgaben: [],
     leistungen: [{ pos: "POS-0003", text: "Füllung einflächig", zahn: "16", gestrichen: false }],
     rueckfragen: [{
-      frage: "Hat die Patientin der Aufklärung zugestimmt?",
+      frage: "Hat die Patientin selbst so entschieden?",
       zitat: "„Passt des so für Sie?“ – Antwort im Gespräch unverständlich", zeit: "14:05",
       antworten: [
-        { text: "Ja, einverstanden", feld: "Aufklärung", anhang: ", einverstanden" },
-        { text: "Nein", feld: "Aufklärung", anhang: ", nicht einverstanden" },
-        { text: "Nicht dokumentieren" },
+        { text: "Zugestimmt", feld: "Aufklärung · Entscheidung", setze: "Zugestimmt" },
+        { text: "Abgelehnt", feld: "Aufklärung · Entscheidung", setze: "Abgelehnt" },
+        { text: "Bedenkzeit erbeten", feld: "Aufklärung · Entscheidung", setze: "Bedenkzeit erbeten" },
+        { text: "Nicht dokumentieren", entferne: "Aufklärung · Entscheidung" },
       ],
       antwort: null,
     }],
@@ -132,10 +144,12 @@ function ottoEintrag() {
     id: "e-otto", termin: null, behandler: "eb", name: "Otto Vorbild", zeit: "gestern", raum: "Raum 1", dauer: "31 Min.",
     kopf: "07.12.2026, 15:00–15:31 · Raum 1 · Dr. Eva Beispiel", status: "offen",
     felder: [
+      feld("Kurzfassung", "Halbjährliche Kontrolle ohne Auffälligkeiten. Nächste Kontrolle in 6 Monaten.", "Schaut alles guat aus."),
       feld("Anlass", "Halbjährliche Kontrolle", "I bin zur Kontrolle do."),
       feld("Befund", "Keine Auffälligkeiten erwähnt", "Schaut alles guat aus."),
       feld("Folgetermin", "Kontrolle in 6 Monaten", "In an halben Jahr sehn ma uns wieder."),
     ],
+    aufgaben: [{ art: "termin", text: "Termin vereinbaren: Kontrolle", frist: "in einem halben Jahr", vorschlag: "07.06.2027", zitat: "In an halben Jahr sehn ma uns wieder." }],
     leistungen: [{ pos: "POS-0004", text: "Kontrolle", zahn: "", gestrichen: false }],
     rueckfragen: [],
   };
@@ -145,13 +159,17 @@ function annaEintrag() {
     id: "e-anna", termin: "t4", behandler: "eb", name: "Anna Muster", zeit: "09:30", raum: "Raum 1", dauer: "28 Min.",
     kopf: "08.12.2026, 09:30–09:58 · Raum 1 · Dr. Eva Beispiel", status: "offen",
     felder: [
+      feld("Kurzfassung", "Füllung 36 MO undicht, mit Komposit erneuert (Leitungsanästhesie). Über Empfindlichkeit aufgeklärt, zugestimmt. Kontrolle in 2 Wochen.", "Die Füllung am Sechser is undicht."),
       feld("Anlass", "Schmerzen beim Kauen unten links seit etwa einer Woche", "Seit a Wochn tuat's unten links beim Beißen weh."),
       feld("Anamnese", "Keine neuen Medikamente", "Medikamente nimm i nach wie vor keine."),
       feld("Befund 36 MO", "Füllung undicht", "Die Füllung am Sechser is undicht."),
       feld("Therapie 36 MO", "Kompositfüllung, Leitungsanästhesie", "Mach ma neu, mit Komposit. A Spritzerl kriegen S' vorher."),
-      feld("Aufklärung", "Mögliche Empfindlichkeit einige Tage, einverstanden", "Kann sein, dass er a paar Tag empfindlich is. – Passt."),
+      feld("Aufklärung", "Füllung 36 erneuern", "Mach ma neu, mit Komposit."),
+      feld("Aufklärung · Risiko", "Einige Tage empfindlich möglich", "Kann sein, dass er a paar Tag empfindlich is."),
+      feld("Aufklärung · Entscheidung", "Zugestimmt", "Passt."),
       feld("Folgetermin", "Kontrolle in 2 Wochen", "Kommen S' in zwa Wochn nomal."),
     ],
+    aufgaben: [{ art: "termin", text: "Termin vereinbaren: Kontrolle", frist: "in 2 Wochen", vorschlag: "22.12.2026", zitat: "Kommen S' in zwa Wochn nomal." }],
     leistungen: [
       { pos: "POS-0000", text: "Füllung zweiflächig", zahn: "36", gestrichen: false },
       { pos: "POS-0001", text: "Leitungsanästhesie", zahn: "36", gestrichen: false },
@@ -174,12 +192,21 @@ function paulEintrag() {
     id: "e-paul", termin: "t8", behandler: "mm", name: "Paul Probe", zeit: "09:30", raum: "Raum 2", dauer: "41 Min.",
     kopf: "08.12.2026, 09:30–10:11 · Raum 2 · Dr. Max Muster", status: "offen",
     felder: [
+      feld("Kurzfassung", "Weisheitszahn 48 teilweise durchgebrochen, entfernt (Leitungsanästhesie, Naht). Über Schwellung aufgeklärt, zugestimmt. Nahtentfernung vereinbart.", "Den nehm ma heut raus. Zwa Stich mach ma."),
       feld("Anlass", "Druck und Schmerzen hinten unten rechts", "Hinten unten rechts druckt's scho länger."),
       feld("Anamnese", "Nimmt keine Medikamente", "Medikamente nimm i keine."),
       feld("Befund 48", "Weisheitszahn nur teilweise durchgebrochen", "Der Weisheitszahn is nur halb durch."),
       feld("Therapie 48", "Entfernung, Leitungsanästhesie, Naht", "Den nehm ma heut raus. Zwa Stich mach ma."),
-      feld("Aufklärung", "Schwellung und Schmerzen einige Tage möglich, einverstanden", "Des kann a paar Tag dick werden. – Is recht."),
+      feld("Aufklärung", "Entfernung 48", "Den nehm ma heut raus."),
+      feld("Aufklärung · Risiko", "Schwellung und Schmerzen einige Tage möglich", "Des kann a paar Tag dick werden."),
+      feld("Aufklärung · Alternative", "Beobachten und später entscheiden", "Ma kann a no zuwarten, aber er wird wieder drucken."),
+      feld("Aufklärung · Frage", "„Kann i morgen arbeiten?“ – ja, ohne schwere körperliche Arbeit", "Kann i morgen arbeiten? – Ja, nur nix Schweres heben."),
+      feld("Aufklärung · Entscheidung", "Zugestimmt", "Is recht, machen ma's."),
       feld("Folgetermin", "Nahtentfernung", "Die Fäden ziehn ma dann in a Wochn oder so."),
+    ],
+    aufgaben: [
+      { art: "termin", text: "Termin vereinbaren: Nahtentfernung", frist: "in a Wochn oder so", vorschlag: null, zitat: "Die Fäden ziehn ma dann in a Wochn oder so." },
+      { art: "rezept", text: "Rezept Schmerzmittel (Platzhalter C) mitgeben", frist: null, vorschlag: null, zitat: "Sarah, gib eam bitte as Rezept für Platzhalter C mit." },
     ],
     leistungen: [
       { pos: "POS-0005", text: "Entfernung", zahn: "48", gestrichen: false },
@@ -190,8 +217,8 @@ function paulEintrag() {
       frage: "Wann ist die Nahtentfernung?",
       zitat: "„Die Fäden ziehn ma dann in a Wochn oder so.“", zeit: "38:40",
       antworten: [
-        { text: "In 7 Tagen", feld: "Folgetermin", setze: "Nahtentfernung in 7 Tagen" },
-        { text: "In 10 Tagen", feld: "Folgetermin", setze: "Nahtentfernung in 10 Tagen" },
+        { text: "In 7 Tagen", feld: "Folgetermin", setze: "Nahtentfernung in 7 Tagen", aufgabe: ["in 7 Tagen", "15.12.2026"] },
+        { text: "In 10 Tagen", feld: "Folgetermin", setze: "Nahtentfernung in 10 Tagen", aufgabe: ["in 10 Tagen", "18.12.2026"] },
         { text: "Nicht dokumentieren" },
       ],
       antwort: null,
@@ -296,7 +323,7 @@ function leistungsZeilen(e) {
 
 /* ---------- Mac „Klar“: Zentrale und iMac im Raum ---------- */
 const NAV = [
-  ["Praxisalltag", [["uebersicht", "Übersicht", "haus"], ["kalender", "Kalender", "kalender"], ["patienten", "Patient:innen", "personen"], ["freigaben", "Freigaben", "freigabe"]]],
+  ["Praxisalltag", [["uebersicht", "Übersicht", "haus"], ["kalender", "Kalender", "kalender"], ["patienten", "Patient:innen", "personen"], ["freigaben", "Freigaben", "freigabe"], ["aufgaben", "Aufgaben", "haken"]]],
   ["Dokumentation", [["eintraege", "Einträge", "eintraege"], ["leistungen", "Leistungen", "leistungen"], ["lernen", "Lernen", "lernen"]]],
   ["System", [["raeume", "Räume & Mikros", "mikro"], ["einstellungen", "Einstellungen", "einstellungen"]]],
 ];
@@ -319,8 +346,8 @@ function macSeitenleiste() {
   for (const [gruppe, eintraege] of NAV) {
     html += `<div class="nav-gruppe">${gruppe}</div>`;
     for (const [id, text, sym] of eintraege) {
-      const n = offeneEintraege().length;
-      html += navKnopf(id, text, sym, id === "freigaben" && n ? `<span class="zaehler">${n}</span>` : "");
+      const n = id === "freigaben" ? offeneEintraege().length : id === "aufgaben" ? Z.aufgaben.filter((a) => !a.erledigt).length : 0;
+      html += navKnopf(id, text, sym, n ? `<span class="zaehler">${n}</span>` : "");
     }
   }
   const u = person(ich());
@@ -381,9 +408,32 @@ function macKalender() {
 function feldZeilenMac(e) {
   const darf = istBehandler(e) && e.status === "offen";
   return e.felder
-    .map((f, i) => `<div class="feld"><span>${esc(f.titel)}</span><span>${esc(f.wert)}${f.geaendert ? " " + badge("info", "geändert") : ""}${f.zitat && istArzt() ? `<span class="zitat">„${esc(f.zitat)}“</span>` : ""}</span>
+    .map((f, i) => `<div class="feld ${f.titel === "Kurzfassung" ? "kurz" : ""}"><span>${esc(f.titel)}</span><span>${esc(f.wert)}${f.geaendert ? " " + badge("info", "geändert") : ""}${f.zitat && istArzt() ? `<span class="zitat">„${esc(f.zitat)}“</span>` : ""}</span>
       ${darf ? `<button class="link-knopf" data-aktion="bearbeiten" data-id="${e.id}" data-wert="${i}" aria-label="${esc(f.titel)} bearbeiten" title="Bearbeiten">${ico("stift")}</button>` : "<span></span>"}</div>`)
-    .join("") + `<div class="feld"><span>Leistungen</span><span>${leistungsZeilen(e)}</span><span></span></div>`;
+    .join("") + `<div class="feld"><span>Leistungen</span><span>${leistungsZeilen(e)}</span><span></span></div>
+      <div class="feld"><span>Aufgaben</span><span>${aufgabenZeilen(e)}<small class="gedaempft feld-hinweis">Gehen erst mit der Freigabe an die Assistenz.</small></span><span></span></div>`;
+}
+
+const ART = {
+  termin: ["Termin vereinbaren", "kalender"],
+  kostenvoranschlag: ["Kostenvoranschlag", "leistungen"],
+  labor: ["Labor", "zahn"],
+  rezept: ["Rezept", "eintraege"],
+  ueberweisung: ["Überweisung", "export"],
+  rueckruf: ["Rückruf", "person"],
+  sonstiges: ["Sonstiges", "mehr"],
+};
+const fristText = (a) => (a.vorschlag ? `Vorschlag ${a.vorschlag}` : a.frist ? "Datum offen (Rückfrage)" : "");
+
+// Aufgaben eines Eintrags: entstehen erst mit der Freigabe, Zitat nur für Ärzt:innen
+function aufgabenZeilen(e, ipad = false) {
+  if (!e.aufgaben.length) return ipad ? `<div class="z"><div class="z-text gedaempft">Keine</div></div>` : `<span class="gedaempft">Keine</span>`;
+  return e.aufgaben.map((a) => {
+    const unter = [a.frist ? `„${a.frist}“` : "", fristText(a)].filter(Boolean).join(" · ");
+    const art = ART[a.art][0];
+    const inhalt = `${a.text.startsWith(art) ? "" : `<b>${esc(art)}:</b> `}${esc(a.text)}${unter ? `<small class="gedaempft"> · ${esc(unter)}</small>` : ""}${a.zitat && istArzt() ? `<span class="zitat">„${esc(a.zitat)}“</span>` : ""}`;
+    return ipad ? `<div class="z"><div class="z-text">${inhalt}</div></div>` : `<div class="aufgabe-zeile">${inhalt}</div>`;
+  }).join("");
 }
 
 function eintragPanelMac(e) {
@@ -522,6 +572,33 @@ function macUebersicht() {
   return html;
 }
 
+function macAufgaben() {
+  const m = M();
+  const erledigt = !!m.aufgabenErledigt;
+  const liste = Z.aufgaben.filter((a) => a.erledigt === erledigt);
+  let html = brotkrumen([["Aufgaben"]]);
+  html += titel("haken", "Aufgaben", "Was im Gespräch für die Assistenz angefallen ist. Entsteht erst mit der Freigabe durch die Ärztin oder den Arzt.");
+  const chip = (wert, text, n) => `<button class="chip ${erledigt === wert ? "aktiv" : ""}" data-aktion="aufgabenFilter" data-wert="${wert ? "1" : ""}">${text} <span class="n zahl">${n}</span></button>`;
+  html += `<div class="werkzeuge">${chip(false, "Offen", Z.aufgaben.filter((a) => !a.erledigt).length)}${chip(true, "Erledigt", Z.aufgaben.filter((a) => a.erledigt).length)}</div>`;
+  if (!liste.length) return html + `<div class="platzhalter-seite"><h2>${erledigt ? "Noch nichts erledigt" : "Alles erledigt"}</h2><p>${erledigt ? "Abgehakte Aufgaben erscheinen hier." : "Neue Aufgaben kommen mit jeder Freigabe dazu."}</p></div>`;
+  for (const [art, [name, sym]] of Object.entries(ART)) {
+    const gruppe = liste.filter((a) => a.art === art).sort((a, b) => (a.vorschlag ? 0 : 1) - (b.vorschlag ? 0 : 1));
+    if (!gruppe.length) continue;
+    html += `<div class="kachel aufgaben-gruppe"><div class="kachel-titel">${ico(sym)}${esc(name)}<span class="n zahl">${gruppe.length}</span></div>`;
+    for (const a of gruppe) {
+      const unter = [`${a.name}`, `${person(a.wer).name}, ${a.datum}`, a.frist ? `„${a.frist}“` : "", a.erledigt && a.erledigtVon ? `erledigt von ${person(a.erledigtVon).name}` : ""].filter(Boolean).join(" · ");
+      html += `<div class="aufgabe ${a.erledigt ? "erledigt" : ""}">
+        <button class="abhaken" data-aktion="aufgabe" data-id="${a.id}" role="checkbox" aria-checked="${a.erledigt}" aria-label="${esc(a.text)} ${a.erledigt ? "wieder öffnen" : "erledigt"}">${a.erledigt ? ico("haken") : ""}</button>
+        <div><b>${esc(a.text)}</b>${a.neu && !a.erledigt ? " " + badge("info", "neu") : ""}<small>${esc(unter)}</small></div>
+        ${a.art === "termin" ? (a.vorschlag ? badge("neutral", "Vorschlag " + a.vorschlag) : badge("offen", "Datum offen")) : "<span></span>"}
+      </div>`;
+    }
+    html += `</div>`;
+  }
+  html += `<p class="gedaempft">Ohne Zitat und ohne Transkript: Die Assistenz sieht nur die Aufgabe. Ein Terminvorschlag ist nur ein Vorschlag, gebucht wird in der Ordinationssoftware.</p>`;
+  return html;
+}
+
 const PLATZHALTER = {
   eintraege: ["eintraege", "Einträge", "Alle freigegebenen Einträge, durchsuchbar und exportierbar."],
   leistungen: ["leistungen", "Leistungen", "Vorgeschlagene Leistungen nach festen Regeln, zur Übergabe an die Ordinationssoftware. Die Abrechnung selbst bleibt dort."],
@@ -531,7 +608,7 @@ const PLATZHALTER = {
 
 function macPlatzhalter(id) {
   const [sym, h, text] = PLATZHALTER[id];
-  return brotkrumen([[h]]) + titel(sym, h, esc(text)) + `<div class="platzhalter-seite"><h2>In der Vorschau nicht ausgebaut</h2><p>Probier stattdessen Kalender, Patient:innen, Freigaben oder Einstellungen.</p></div>`;
+  return brotkrumen([[h]]) + titel(sym, h, esc(text)) + `<div class="platzhalter-seite"><h2>In der Vorschau nicht ausgebaut</h2><p>Probier stattdessen Kalender, Patient:innen, Freigaben, Aufgaben oder Einstellungen.</p></div>`;
 }
 
 function nachAufnahmeWahl(gross = false) {
@@ -614,10 +691,13 @@ function imacRechts() {
   return `<div class="eintrag-kopf"><div><h2>${esc(t.name)}</h2><p>${esc(t.was)} · ${SLOTS[t.slot]}–${bisZeit(t)} · ${esc(person(t.behandler).name)}</p></div>${s === "geplant" ? "" : statusBadge(t)}</div>
     <div class="eintrag-koerper"><div class="feld"><span>Behandlung</span><span>${esc(t.was)}</span><span></span></div>
       <div class="feld"><span>Einwilligung</span><span>${s === "einwilligung" ? badge("offen", "Fehlt") : badge("ok", "Aufnahme erlaubt")}</span><span></span></div>
-      <div class="feld"><span>Letzter Besuch</span><span>${esc(t.letzter || "–")}</span><span></span></div>
+      <div class="feld"><span>Letztes Mal</span><span>${letztesMal(t)}</span><span></span></div>
       <div class="feld"><span>Nach der Aufnahme</span><span>${einstellungsText(t.behandler)}</span><span></span></div></div>
     <div class="eintrag-fuss">${aktion}</div>`;
 }
+
+// Kurzfassung vom letzten freigegebenen Eintrag (Ärzt:innen und Assistenz, ohne Zitat)
+const letztesMal = (t) => (t.letzter ? `<span class="letztes">${esc(t.letzter.text)}<small>${esc(t.letzter.datum)} · ${esc(t.letzter.wer)}</small></span>` : "–");
 
 const einstellungsText = (id) => (Z.nachAufnahme[id] === "gleich" ? "gleich hier prüfen und freigeben" : "speichern, später am Mac") + ` <span class="gedaempft">(Einstellung von ${esc(person(id).name)})</span>`;
 
@@ -658,6 +738,7 @@ function renderMac() {
     a === "akte" ? macAkte() :
     a === "uebersicht" ? macUebersicht() :
     a === "einstellungen" ? macEinstellungen() :
+    a === "aufgaben" ? macAufgaben() :
     macPlatzhalter(a);
   return `<div class="mac-app">${macSeitenleiste()}<main class="inhalt">${inhalt}</main></div>`;
 }
@@ -717,7 +798,7 @@ function ipadTag() {
     <div class="info-gruppe">
       <div class="z"><span>Behandlung</span><span>${esc(t.was)}</span></div>
       <div class="z"><span>Einwilligung</span><span>${s === "einwilligung" ? badge("offen", "Fehlt") : badge("ok", "Aufnahme erlaubt")}</span></div>
-      <div class="z"><span>Letzter Besuch</span><span>${esc(t.letzter || "–")}</span></div>
+      <div class="z"><span>Letztes Mal</span><span>${letztesMal(t)}</span></div>
       <div class="z"><span>Nach der Aufnahme</span><span>${einstellungsText(t.behandler)}</span></div>
     </div>
     <div class="ipad-fuss">${fuss}</div>`;
@@ -752,7 +833,7 @@ function ipadEintrag() {
   if (!e) { r.ansicht = "tag"; return ipadTag(); }
   const darf = istBehandler(e) && e.status === "offen";
   const rf = rueckfrageOffen(e);
-  const felder = e.felder.map((f, i) => `<div class="z"><div class="z-text"><small>${esc(f.titel)}</small>${esc(f.wert)}${f.geaendert ? " " + badge("info", "geändert") : ""}${f.zitat && istArzt() ? `<span class="zitat">„${esc(f.zitat)}“</span>` : ""}</div>${darf ? `<button class="ipad-link" data-aktion="bearbeiten" data-id="${e.id}" data-wert="${i}">Bearbeiten</button>` : ""}</div>`).join("");
+  const felder = e.felder.map((f, i) => `<div class="z ${f.titel === "Kurzfassung" ? "kurz" : ""}"><div class="z-text"><small>${esc(f.titel)}</small>${esc(f.wert)}${f.geaendert ? " " + badge("info", "geändert") : ""}${f.zitat && istArzt() ? `<span class="zitat">„${esc(f.zitat)}“</span>` : ""}</div>${darf ? `<button class="ipad-link" data-aktion="bearbeiten" data-id="${e.id}" data-wert="${i}">Bearbeiten</button>` : ""}</div>`).join("");
   let fuss;
   if (e.status === "uebergeben") fuss = `<p class="ipad-hinweis">Übergeben. Das Audio ist gelöscht.</p>`;
   else if (e.status === "freigegeben") fuss = `<p class="ipad-hinweis">Freigegeben. Der Kartei-Text wird am Mac in die Ordinationssoftware eingefügt.</p>`;
@@ -766,6 +847,8 @@ function ipadEintrag() {
       ${rueckfrageBloecke(e, true)}
       <div class="gruppe-titel">Text</div><div class="gruppe ipad-felder">${felder}</div>
       <div class="gruppe-titel">Leistungen</div><div class="gruppe ipad-felder"><div class="z"><div class="z-text">${leistungsZeilen(e)}</div></div></div>
+      <div class="gruppe-titel">Aufgaben für die Assistenz</div><div class="gruppe ipad-felder">${aufgabenZeilen(e, true)}</div>
+      <p class="ipad-hinweis klein">Die Assistenz sieht die Aufgaben erst nach der Freigabe, ohne Zitat und ohne Transkript.</p>
     </div>
     <div class="ipad-eintrag-fuss">${fuss}</div>
   </div>`;
@@ -810,12 +893,14 @@ function tippText() {
     const e = M().eintrag && eintrag(M().eintrag);
     if (e && !istBehandler(e) && e.status === "offen") return `Nur ${esc(person(e.behandler).name)} darf antworten und freigeben. <strong>Klick unten links auf die Person</strong>, um zu wechseln.`;
     if (e && rueckfrageOffen(e)) return "Jedes Feld zeigt sein Zitat aus dem Gespräch. Die Freigabe bleibt gesperrt, bis die <strong>Rückfrage</strong> beantwortet ist. Stift = Text bearbeiten.";
+    if (e && e.status === "offen" && e.aufgaben.length) return "Oben die <strong>Kurzfassung</strong>, die beim nächsten Termin unter „Letztes Mal“ steht. Unten die Aufgaben: Sie gehen erst mit der Freigabe an die Assistenz.";
     if (e && e.status === "freigegeben") return "Kartei-Text kopieren, in die Ordinationssoftware einfügen, „Eingefügt“ bestätigen. Das darf auch die Assistenz.";
     return "Freigeben heißt: Die behandelnde Ärztin bestätigt genau diesen Stand. Touch ID und PIN sind hier nur nachgestellt.";
   }
   if (a === "akte") return "Die Akte als Kacheln: Stammdaten, Einwilligung, Termine, Zahnschema, Leistungen, Einträge. Alle Angaben sind erfunden.";
+  if (a === "aufgaben") return "Aufgaben für die Assistenz entstehen nur aus Gesagtem und erst nach der Freigabe. <strong>Hake eine ab.</strong> Ohne Zitat, ohne Transkript; Termine sind nur Vorschläge.";
   if (a === "einstellungen") return "Pro Ärztin oder Arzt: Was passiert nach der Aufnahme? Dazu die Darstellung der Praxis. <strong>Wähle die zweite Praxis</strong>, um das Theming zu sehen.";
-  return "Durchgespielt sind Kalender, Patient:innen (Anna Muster), Freigaben und Einstellungen.";
+  return "Durchgespielt sind Kalender, Patient:innen (Anna Muster), Freigaben, Aufgaben und Einstellungen.";
 }
 
 /* ---------- Darstellung ---------- */
@@ -1005,6 +1090,13 @@ function verarbeitungStarten(g) {
 }
 
 /* ---------- Aktionen ---------- */
+// Neue Befunde kommen hinter den letzten Befund (die Kurzfassung steht oben)
+function nachBefund(e) {
+  let n = -1;
+  e.felder.forEach((f, i) => { if (f.titel.startsWith("Befund")) n = i; });
+  return n >= 0 ? n + 1 : 1;
+}
+
 function antwortGeben(e, i, j, freitext) {
   const r = e.rueckfragen[i];
   const a = j === null ? null : r.antworten[j];
@@ -1015,12 +1107,17 @@ function antwortGeben(e, i, j, freitext) {
   Z.anderer = null;
   if (freitext !== undefined) {
     r.antwort = `Zahn ${freitext}`;
-    e.felder.splice(3, 0, feld(`Befund ${freitext}`, "Auffällig laut Gespräch, nicht näher beschrieben", "…und der dahinter schaut a nit guat aus."));
+    e.felder.splice(nachBefund(e), 0, feld(`Befund ${freitext}`, "Auffällig laut Gespräch, nicht näher beschrieben", "…und der dahinter schaut a nit guat aus."));
     meldung(`Übernommen: Zahn ${freitext}`);
     return;
   }
   r.antwort = a.text;
-  if (a.neuesFeld) e.felder.splice(3, 0, feld(...a.neuesFeld));
+  if (a.neuesFeld) e.felder.splice(nachBefund(e), 0, feld(...a.neuesFeld));
+  if (a.entferne) e.felder = e.felder.filter((x) => x.titel !== a.entferne);
+  if (a.aufgabe) {
+    const auf = e.aufgaben.find((x) => x.art === "termin" && !x.vorschlag);
+    if (auf) [auf.frist, auf.vorschlag] = a.aufgabe;
+  }
   if (a.feld) {
     const f = e.felder.find((x) => x.titel === a.feld);
     if (f) f.wert = a.setze || f.wert + a.anhang;
@@ -1030,14 +1127,15 @@ function antwortGeben(e, i, j, freitext) {
 
 function freigeben(e) {
   e.status = "freigegeben";
+  e.aufgaben.forEach((a, n) => Z.aufgaben.push({ id: `${e.id}-${n}`, art: a.art, text: a.text, frist: a.frist, vorschlag: a.vorschlag, name: e.name, wer: e.behandler, datum: "08.12.2026", erledigt: false, neu: true }));
   if (Z.geraet === "ipad") {
     const r = Z.raum.ipad;
     r.ansicht = "tag";
     const plan = tagesplan(1);
     if (plan.jetzt[0]) r.gewaehlt = plan.jetzt[0].id;
-    meldung("Freigegeben. Der Kartei-Text wird am Mac in die Ordinationssoftware eingefügt.");
+    meldung(`Freigegeben. Der Kartei-Text wird am Mac eingefügt.${e.aufgaben.length ? ` ${e.aufgaben.length === 1 ? "Eine Aufgabe ging" : e.aufgaben.length + " Aufgaben gingen"} an die Assistenz.` : ""}`);
   } else {
-    meldung("Freigegeben. Jetzt Kartei-Text einfügen und bestätigen.");
+    meldung(`Freigegeben. Jetzt Kartei-Text einfügen und bestätigen.${e.aufgaben.length ? ` ${e.aufgaben.length === 1 ? "Eine Aufgabe ging" : e.aufgaben.length + " Aufgaben gingen"} an die Assistenz.` : ""}`);
     if (M().ansicht === "freigaben") { M().filter = "freigegeben"; M().eintrag = e.id; }
   }
 }
@@ -1086,6 +1184,14 @@ const AKTIONEN = {
     return false;
   },
   praxis(w) { Z.praxis = w; },
+  aufgabenFilter(w) { M().aufgabenErledigt = !!w; },
+  aufgabe(_, id) {
+    const a = Z.aufgaben.find((x) => x.id === id);
+    a.erledigt = !a.erledigt;
+    a.erledigtVon = a.erledigt ? ich() : null;
+    a.neu = false;
+    meldung(a.erledigt ? "Erledigt. Steht im Protokoll." : "Wieder offen.");
+  },
   kopieren(_, id) {
     const text = karteiText(eintrag(id));
     if (navigator.clipboard) navigator.clipboard.writeText(text).catch(() => {});

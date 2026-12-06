@@ -32,7 +32,7 @@ from fastapi import (
 from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, Field
 
-from chairside import __version__, audit, auth, behandlung, live, stammdaten
+from chairside import __version__, audit, aufgaben, auth, behandlung, live, stammdaten
 from chairside.auth import Sitzung
 from chairside.db import Transaktion
 from chairside.fehler import Problem, nicht_gefunden, rolle_fehlt
@@ -88,6 +88,10 @@ class BenutzerAnfrage(BaseModel):
     pin: str
 
 
+class EinstellungenAnfrage(BaseModel):
+    nach_aufnahme: str = Field(description="sofort | spaeter")
+
+
 class PinAnfrage(BaseModel):
     pin: str
 
@@ -136,6 +140,10 @@ class GrundAnfrage(BaseModel):
 
 class LeistungAnfrage(BaseModel):
     status: str
+
+
+class AufgabeAnfrage(BaseModel):
+    erledigt: bool
 
 
 class AntwortAnfrage(BaseModel):
@@ -280,10 +288,25 @@ def erzeuge_app(k: Kern, ca_fingerabdruck: str | None = None, server_adresse: st
 
     @app.get(PREFIX + "/ich", tags=["Anmeldung"])
     def ich(kk: K, s: S) -> dict[str, Any]:
-        b = kk.conn.execute("SELECT anzeigename FROM benutzer WHERE id = ?", (s.benutzer_id,)).fetchone()
+        b = kk.conn.execute(
+            "SELECT anzeigename, nach_aufnahme FROM benutzer WHERE id = ?", (s.benutzer_id,)
+        ).fetchone()
         return {"benutzer_id": s.benutzer_id, "kuerzel": s.kuerzel, "anzeigename": b["anzeigename"],
                 "rollen": s.rollen, "geraet_id": s.geraet_id, "geraet_typ": s.geraet_typ, "raum_id": s.raum_id,
-                "methode": s.methode}  # fmt: skip
+                "methode": s.methode, "einstellungen": {"nach_aufnahme": b["nach_aufnahme"]}}  # fmt: skip
+
+    @app.put(PREFIX + "/ich/einstellungen", tags=["Anmeldung"])
+    def einstellungen(a: EinstellungenAnfrage, kk: K, s: S) -> dict[str, Any]:
+        """Eigene Einstellungen. `nach_aufnahme`: gleich im Raum freigeben (`sofort`) oder später am Mac."""
+        if a.nach_aufnahme not in ("sofort", "spaeter"):
+            raise Problem(422, "einstellung_ungueltig", "nach_aufnahme muss sofort oder spaeter sein")
+        with Transaktion(kk.conn):
+            kk.conn.execute(
+                "UPDATE benutzer SET nach_aufnahme = ? WHERE id = ?", (a.nach_aufnahme, s.benutzer_id)
+            )
+            audit.schreibe(kk.conn, kk.uhr, s.benutzer_id, "einstellung_geaendert", "benutzer", s.benutzer_id,
+                           {"nach": a.nach_aufnahme}, geraet_id=s.geraet_id)  # fmt: skip
+        return ich(kk, s)
 
     # ── Verwaltung (Admin) ───────────────────────────────────────────────
     @app.get(PREFIX + "/benutzer", tags=["Admin"])
@@ -482,6 +505,16 @@ def erzeuge_app(k: Kern, ca_fingerabdruck: str | None = None, server_adresse: st
     @app.get(PREFIX + "/raeume/{rid}/tagesplan", tags=["Kalender"])
     def tagesplan(rid: str, kk: K, s: S, datum: date | None = None) -> list[dict[str, Any]]:
         return stammdaten.tagesplan(kk, s, rid, datum or kk.uhr.jetzt().astimezone(auth.WIEN).date())
+
+    # ── Aufgaben für die Assistenz (entstehen bei der Freigabe) ──────────
+    @app.get(PREFIX + "/aufgaben", tags=["Zentrale"])
+    def aufgaben_liste(kk: K, s: S, status: str | None = "offen") -> list[dict[str, Any]]:
+        """Offene (Standard) oder erledigte Aufgaben. Ohne Zitate und ohne Transkript."""
+        return aufgaben.liste(kk, s, status or None)
+
+    @app.post(PREFIX + "/aufgaben/{aid}/erledigt", tags=["Zentrale"])
+    def aufgabe_erledigt(aid: str, a: AufgabeAnfrage, kk: K, s: S) -> dict[str, Any]:
+        return aufgaben.setzen(kk, s, aid, a.erledigt)
 
     # ── Behandlung ───────────────────────────────────────────────────────
     @app.post(PREFIX + "/behandlungen", tags=["Behandlung"])

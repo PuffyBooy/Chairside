@@ -65,6 +65,10 @@ def test_kopplungscode_fuer_ipad(praxis: Praxis) -> None:
     assert antwort["typ"] == "ipad" and antwort["raum_id"] is not None
     with pytest.raises(RuntimeError):
         notfall_kopplungscode(praxis.k, "ADMIN", "Raum 99")
+    # iMac im Behandlungsraum statt iPad
+    code = notfall_kopplungscode(praxis.k, "ADMIN", mac_raum="Raum 1")
+    antwort = SimGeraet(praxis.c, "iMac").koppeln(code)
+    assert antwort["typ"] == "mac" and antwort["raum_id"] is not None
 
 
 def test_audio_weg_mit_wav(praxis: Praxis) -> None:
@@ -75,7 +79,8 @@ def test_audio_weg_mit_wav(praxis: Praxis) -> None:
         "Ich mache eine Kompositfüllung auf sechsunddreißig mesial-okklusal.",
     ]
     antwort = {
-        "schema_version": "1.0", "anlass": None, "anamnese_aenderungen": [], "aufklaerung": [],
+        "schema_version": "1.1", "kurzfassung": None, "anlass": None, "anamnese_aenderungen": [],
+        "aufklaerung": [], "aufgaben": [],
         "folgetermin": None, "nicht_zuordenbar": [], "befunde": [],
         "therapie": [{"typ": "fuellung", "zahn_fdi": "36", "flaechen": ["M", "O"], "material": "Komposit",
                       "anaesthesie": None, "beschreibung": "Kompositfüllung",
@@ -543,3 +548,14 @@ def test_openapi_datei_aktuell(tmp_path: Path) -> None:
     assert main(["server", "openapi", "--aus", str(ziel)]) == 0
     gespeichert = Path(__file__).resolve().parents[2] / "schemas" / "openapi.json"
     assert json.loads(ziel.read_text(encoding="utf-8")) == json.loads(gespeichert.read_text(encoding="utf-8"))
+
+
+def test_einstellung_nach_aufnahme(praxis: Praxis) -> None:
+    """Pro Person: gleich im Raum freigeben oder später am Mac. Standard: sofort."""
+    assert praxis.mac.get("/ich")["einstellungen"] == {"nach_aufnahme": "sofort"}
+    antwort = praxis.mac.anfrage("PUT", "/ich/einstellungen", json={"nach_aufnahme": "spaeter"})
+    assert antwort["einstellungen"]["nach_aufnahme"] == "spaeter"
+    assert praxis.mac.get("/ich")["einstellungen"]["nach_aufnahme"] == "spaeter"
+    with pytest.raises(ApiFehler) as e:
+        praxis.mac.anfrage("PUT", "/ich/einstellungen", json={"nach_aufnahme": "irgendwann"})
+    assert e.value.code == "einstellung_ungueltig"

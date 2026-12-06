@@ -85,7 +85,22 @@ def fachbegriffe(referenz: str, hypothese: str, glossar: list[str]) -> tuple[int
 def _schluessel(art: str, d: dict[str, Any]) -> tuple[str, str, str]:
     if art == "therapie":
         return ("therapie", str(d.get("typ")), str(d.get("zahn_fdi")))
+    if art == "aufgabe":
+        return ("aufgabe", str(d.get("art")), "")
+    if art == "zustimmung":
+        return ("zustimmung", str(d.get("ergebnis")), "")
     return ("befund", "", str(d.get("zahn_fdi")))
+
+
+def _vergleichsfelder(e: dict[str, Any]) -> list[tuple[str, str, dict[str, Any]]]:
+    """(Art, Pfad, Feld) für alles, was der Abgleich zählt: Befunde, Therapie, Aufgaben, Zustimmungen."""
+    felder = [("befund", f"befunde[{i}]", d) for i, d in enumerate(e.get("befunde") or [])]
+    felder += [("therapie", f"therapie[{i}]", d) for i, d in enumerate(e.get("therapie") or [])]
+    felder += [("aufgabe", f"aufgaben[{i}]", d) for i, d in enumerate(e.get("aufgaben") or [])]
+    for i, a in enumerate(e.get("aufklaerung") or []):
+        if a.get("zustimmung"):
+            felder.append(("zustimmung", f"aufklaerung[{i}].zustimmung", a["zustimmung"]))
+    return felder
 
 
 @dataclass
@@ -106,30 +121,26 @@ def extraktion_vergleichen(
     entwurf: dict[str, Any], referenz: dict[str, Any], felder_mit_rueckfrage: set[str]
 ) -> ExtraktionsZaehlung:
     """Abgleich über (Typ, Zahn) für Therapie und Zahn für Befunde; bei Therapie zählen auch die Flächen.
+    Aufgaben zählen nach Art, Zustimmungen nach Ergebnis (Schema 1.1).
 
     Ein falsches Feld ohne Rückfrage ist ein stiller Fehler.
     """
     ref: Counter[tuple[str, str, str]] = Counter()
     ref_flaechen: dict[tuple[str, str, str], list[set[str]]] = {}
-    for art, liste in (
-        ("befund", referenz.get("befunde") or []),
-        ("therapie", referenz.get("therapie") or []),
-    ):
-        for d in liste:
-            k = _schluessel(art, d)
-            ref[k] += 1
-            ref_flaechen.setdefault(k, []).append(set(d.get("flaechen") or []))
+    for art, _, d in _vergleichsfelder(referenz):
+        k = _schluessel(art, d)
+        ref[k] += 1
+        ref_flaechen.setdefault(k, []).append(set(d.get("flaechen") or []))
     z = ExtraktionsZaehlung(referenz=sum(ref.values()))
-    for art, schl in (("befund", "befunde"), ("therapie", "therapie")):
-        for i, d in enumerate(entwurf.get(schl) or []):
-            z.vorhergesagt += 1
-            k = _schluessel(art, d)
-            ok = ref[k] > 0
-            if ok and art == "therapie" and d.get("flaechen"):
-                ok = set(d["flaechen"]) in ref_flaechen.get(k, [])
-            if ok:
-                ref[k] -= 1
-                z.richtig += 1
-            elif f"{schl}[{i}]" not in felder_mit_rueckfrage:
-                z.still_falsch += 1
+    for art, pfad, d in _vergleichsfelder(entwurf):
+        z.vorhergesagt += 1
+        k = _schluessel(art, d)
+        ok = ref[k] > 0
+        if ok and art == "therapie" and d.get("flaechen"):
+            ok = set(d["flaechen"]) in ref_flaechen.get(k, [])
+        if ok:
+            ref[k] -= 1
+            z.richtig += 1
+        elif pfad not in felder_mit_rueckfrage:
+            z.still_falsch += 1
     return z

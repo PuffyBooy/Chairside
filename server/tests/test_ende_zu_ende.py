@@ -34,7 +34,8 @@ def test_audio_bis_kartei(tmp_path: Path, einst: Einstellungen, caplog: pytest.L
     assert hinweise == []
     assert [a.sprecher for a in t.gueltige()] == ["arzt", "patient", "arzt"]
     antwort = {
-        "schema_version": "1.0", "anlass": None, "anamnese_aenderungen": [], "aufklaerung": [],
+        "schema_version": "1.1", "kurzfassung": None, "anlass": None, "anamnese_aenderungen": [],
+        "aufklaerung": [], "aufgaben": [],
         "folgetermin": None, "nicht_zuordenbar": [],
         "befunde": [{"zahn_fdi": "36", "flaechen": [], "beschreibung": "Füllung undicht",
                      "belege": [{"abschnitt": "a-0001", "zitat": "Füllung auf dem Sechser unten links ist undicht"}]}],

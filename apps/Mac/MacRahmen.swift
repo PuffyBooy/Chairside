@@ -4,7 +4,8 @@ import SwiftUI
 
 /// Bereiche der Seitenleiste (DESIGN.md, Layout Mac).
 enum Bereich: String, CaseIterable, Identifiable {
-    case uebersicht, kalender, patienten, freigaben
+    case raum
+    case uebersicht, kalender, patienten, freigaben, aufgaben
     case eintraege, leistungen, lernen
     case raeume, einstellungen
 
@@ -12,10 +13,12 @@ enum Bereich: String, CaseIterable, Identifiable {
 
     var titel: String {
         switch self {
+        case .raum: return "Behandlungsraum"
         case .uebersicht: return "Übersicht"
         case .kalender: return "Kalender"
         case .patienten: return "Patient:innen"
         case .freigaben: return "Freigaben"
+        case .aufgaben: return "Aufgaben"
         case .eintraege: return "Einträge"
         case .leistungen: return "Leistungen"
         case .lernen: return "Lernen"
@@ -26,10 +29,12 @@ enum Bereich: String, CaseIterable, Identifiable {
 
     var symbol: String {
         switch self {
+        case .raum: return "mic.circle"
         case .uebersicht: return "house"
         case .kalender: return "calendar"
         case .patienten: return "person.2"
         case .freigaben: return "checkmark.seal"
+        case .aufgaben: return "checklist"
         case .eintraege: return "doc.text"
         case .leistungen: return "list.bullet.rectangle"
         case .lernen: return "book.closed"
@@ -44,8 +49,13 @@ enum Bereich: String, CaseIterable, Identifiable {
         var id: String { titel }
     }
 
-    static let gruppen = [
-        Gruppe(titel: "Praxisalltag", bereiche: [.uebersicht, .kalender, .patienten, .freigaben]),
+    /// Am Raum-Mac (beim Koppeln einem Raum zugeordnet) steht der Behandlungsraum oben.
+    static func gruppen(raumMac: Bool) -> [Gruppe] {
+        [Gruppe(titel: "Praxisalltag", bereiche: (raumMac ? [.raum] : []) + [.uebersicht, .kalender, .patienten, .freigaben, .aufgaben])]
+            + weitere
+    }
+
+    private static let weitere = [
         Gruppe(titel: "Dokumentation", bereiche: [.eintraege, .leistungen, .lernen]),
         Gruppe(titel: "System", bereiche: [.raeume, .einstellungen]),
     ]
@@ -56,10 +66,13 @@ struct MacRahmen: View {
     @Environment(AppZustand.self) private var zustand
     @State private var bereich: Bereich = .freigaben
     @State private var freigaben: FreigabenModell?
+    @State private var raum: RaumModell?
+    @State private var aufgaben: AufgabenModell?
 
     var body: some View {
         HStack(spacing: 0) {
-            Seitenleiste(bereich: $bereich, offeneFreigaben: freigaben?.zaehler.offen ?? 0)
+            Seitenleiste(bereich: $bereich, offeneFreigaben: freigaben?.zaehler.offen ?? 0,
+                         offeneAufgaben: aufgaben?.offen.count ?? 0)
                 .frame(width: 252)
             inhalt
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -68,15 +81,36 @@ struct MacRahmen: View {
                 .padding(.vertical, 12)
                 .padding(.trailing, 12)
         }
+        .onChange(of: zustand.ich) { _, neu in
+            if let neu { raum?.ich = neu }
+        }
+        .task {
+            // Raum-Mac: eigener Ablauf für den Behandlungsraum (Tagesplan, Aufnahme, Prüfen)
+            if let api = zustand.api, let ich = zustand.ich, let raumId = zustand.kopplung?.raumId {
+                raum = RaumModell(api: api, ich: ich, raumId: raumId, praxis: zustand.praxis)
+                bereich = .raum
+            }
+        }
         .task {
             // Liste alle 5 s auffrischen, solange jemand angemeldet ist (Zähler in der Seitenleiste).
             // Später ersetzt durch Ereignisse über /ws/ereignisse.
             guard let api = zustand.api, let ich = zustand.ich else { return }
             let modell = FreigabenModell(api: api, ich: ich)
+            modell.praxis = zustand.praxis
             freigaben = modell
             while !Task.isCancelled {
                 await modell.laden()
                 try? await Task.sleep(for: .seconds(5))
+            }
+        }
+        .task {
+            // Aufgaben (Zähler in der Seitenleiste); Admin sieht keine Inhalte
+            guard let api = zustand.api, let ich = zustand.ich, ich.siehtAufgaben else { return }
+            let modell = AufgabenModell(api: api)
+            aufgaben = modell
+            while !Task.isCancelled {
+                await modell.laden()
+                try? await Task.sleep(for: .seconds(10))
             }
         }
     }
@@ -85,8 +119,12 @@ struct MacRahmen: View {
         switch bereich {
         case .freigaben:
             if let freigaben { FreigabenAnsicht(modell: freigaben) } else { ProgressView() }
+        case .aufgaben:
+            if let aufgaben { AufgabenAnsicht(modell: aufgaben) } else { Platzhalter(bereich: .aufgaben) }
         case .einstellungen:
             EinstellungenAnsicht()
+        case .raum:
+            if let raum { RaumAnsicht(raum: raum) } else { ProgressView() }
         default:
             Platzhalter(bereich: bereich)
         }
@@ -96,6 +134,7 @@ struct MacRahmen: View {
 private struct Seitenleiste: View {
     @Binding var bereich: Bereich
     let offeneFreigaben: Int
+    let offeneAufgaben: Int
     @Environment(AppZustand.self) private var zustand
     @Environment(\.praxis) private var praxis
 
@@ -120,7 +159,7 @@ private struct Seitenleiste: View {
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 2) {
-                    ForEach(Bereich.gruppen) { gruppe in
+                    ForEach(Bereich.gruppen(raumMac: zustand.kopplung?.raumId != nil)) { gruppe in
                         Text(gruppe.titel.uppercased())
                             .font(.system(size: 11.5, weight: .semibold))
                             .tracking(0.6)
@@ -141,6 +180,14 @@ private struct Seitenleiste: View {
         .padding(.horizontal, 14)
     }
 
+    private func zaehler(_ b: Bereich) -> Int? {
+        switch b {
+        case .freigaben: return offeneFreigaben
+        case .aufgaben: return offeneAufgaben
+        default: return nil
+        }
+    }
+
     private func eintrag(_ b: Bereich) -> some View {
         let aktiv = bereich == b
         return Button {
@@ -153,8 +200,8 @@ private struct Seitenleiste: View {
                 Text(b.titel)
                     .font(.body.weight(aktiv ? .semibold : .regular))
                 Spacer()
-                if b == .freigaben, offeneFreigaben > 0 {
-                    Text("\(offeneFreigaben)")
+                if let n = zaehler(b), n > 0 {
+                    Text("\(n)")
                         .font(.caption.weight(.semibold))
                         .monospacedDigit()
                         .foregroundStyle(.white)

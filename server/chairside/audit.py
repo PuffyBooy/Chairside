@@ -26,6 +26,7 @@ ERLAUBTE_DETAILS = frozenset(
         "dauer_ms", "modell", "modelle", "version", "entwurf_version", "von", "nach", "regel",
         "antwort_art", "rueckfragen", "adapter", "fehlversuche", "gesperrt", "textversion", "umfang",
         "form", "quelle", "behandlungen", "status", "eintrag_sha256", "frist", "art", "erfolgreich",
+        "aufgaben",
     }
 )  # fmt: skip
 

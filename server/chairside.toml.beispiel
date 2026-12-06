@@ -38,3 +38,5 @@ sitzung_mac_min = 60
 frist_inhalte_tage = 30
 frist_abbruch_tage = 7
 frist_audio_tage = 7
+frist_kurzfassung_tage = 400   # Kurzfassung für den nächsten Termin
+frist_aufgaben_tage = 30       # erledigte Aufgaben der Assistenz

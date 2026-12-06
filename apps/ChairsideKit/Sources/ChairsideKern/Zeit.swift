@@ -52,6 +52,22 @@ public enum Zeit {
         return f.string(from: d)
     }
 
+    /// Reines Datum vom Server („2027-01-25“) → „25.01.2027“. Unbekanntes Format bleibt unverändert.
+    public static func tag(_ isoTag: String) -> String {
+        let teile = isoTag.split(separator: "-")
+        guard teile.count == 3 else { return isoTag }
+        return "\(teile[2]).\(teile[1]).\(teile[0])"
+    }
+
+    /// Terminvorschlag: „25.01.2027“ oder „01.02.–08.02.2027“.
+    public static func zeitraum(von: String?, bis: String?) -> String? {
+        guard let von else { return nil }
+        guard let bis, bis != von else { return tag(von) }
+        let v = tag(von), b = tag(bis)
+        if von.prefix(4) == bis.prefix(4) { return "\(v.dropLast(4))–\(b)" }
+        return "\(v)–\(b)"
+    }
+
     public static func istHeute(_ d: Date, jetzt: Date = Date()) -> Bool {
         kalender.isDate(d, inSameDayAs: jetzt)
     }

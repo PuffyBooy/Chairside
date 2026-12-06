@@ -393,6 +393,68 @@
         }
       }
     },
+    "/api/v1/ich/einstellungen": {
+      "put": {
+        "tags": [
+          "Anmeldung"
+        ],
+        "summary": "Einstellungen",
+        "description": "Eigene Einstellungen. `nach_aufnahme`: gleich im Raum freigeben (`sofort`) oder später am Mac.",
+        "operationId": "einstellungen_api_v1_ich_einstellungen_put",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EinstellungenAnfrage"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Einstellungen Api V1 Ich Einstellungen Put"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/benutzer": {
       "get": {
         "tags": [
@@ -1793,6 +1855,148 @@
         }
       }
     },
+    "/api/v1/aufgaben": {
+      "get": {
+        "tags": [
+          "Zentrale"
+        ],
+        "summary": "Aufgaben Liste",
+        "description": "Offene (Standard) oder erledigte Aufgaben. Ohne Zitate und ohne Transkript.",
+        "operationId": "aufgaben_liste_api_v1_aufgaben_get",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": "offen",
+              "title": "Status"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": true
+                  },
+                  "title": "Response Aufgaben Liste Api V1 Aufgaben Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/aufgaben/{aid}/erledigt": {
+      "post": {
+        "tags": [
+          "Zentrale"
+        ],
+        "summary": "Aufgabe Erledigt",
+        "operationId": "aufgabe_erledigt_api_v1_aufgaben__aid__erledigt_post",
+        "parameters": [
+          {
+            "name": "aid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Aid"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AufgabeAnfrage"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Aufgabe Erledigt Api V1 Aufgaben  Aid  Erledigt Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/behandlungen": {
       "post": {
         "tags": [
@@ -3139,6 +3343,19 @@
         ],
         "title": "AntwortAnfrage"
       },
+      "AufgabeAnfrage": {
+        "properties": {
+          "erledigt": {
+            "type": "boolean",
+            "title": "Erledigt"
+          }
+        },
+        "type": "object",
+        "required": [
+          "erledigt"
+        ],
+        "title": "AufgabeAnfrage"
+      },
       "BehandlungAnfrage": {
         "properties": {
           "termin_id": {
@@ -3254,6 +3471,20 @@
           "geraet_id"
         ],
         "title": "ChallengeAnfrage"
+      },
+      "EinstellungenAnfrage": {
+        "properties": {
+          "nach_aufnahme": {
+            "type": "string",
+            "title": "Nach Aufnahme",
+            "description": "sofort | spaeter"
+          }
+        },
+        "type": "object",
+        "required": [
+          "nach_aufnahme"
+        ],
+        "title": "EinstellungenAnfrage"
       },
       "EinwilligungAnfrage": {
         "properties": {

@@ -28,6 +28,40 @@ enum Beispiel {
      "offene_rueckfragen": 1, "hinweis": null, "kartei_text": "Anlass: Platzhalter"}
     """
 
+    /// Schema 1.1: Kurzfassung, Aufklärungsprotokoll, Aufgaben (Platzhalterbeträge).
+    static let entwurf11 = """
+    {"behandlung_id": "B2", "version": 1, "status": "bereit",
+     "inhalt": {"schema_version": "1.1",
+       "kurzfassung": {"text": "Zahn 47 stark zerstört. Patientin überlegt noch.", "belege": [{"abschnitt": "a-0001", "zitat": "Platzhalter Zitat"}]},
+       "anlass": null, "anamnese_aenderungen": [], "befunde": [], "therapie": [],
+       "aufklaerung": [{"thema": "Versorgung 47", "inhalt": "Krone oder Füllung",
+         "risiken": [{"text": "Empfindlichkeit", "belege": []}],
+         "alternativen": [{"text": "große Füllung", "belege": []}],
+         "kosten": [{"text": "Krone etwa 850 Euro", "belege": []}],
+         "fragen": [{"frage": "Wie lange hält das?", "antwort": null, "belege": []}],
+         "zustimmung": {"ergebnis": "bedenkzeit", "belege": []}, "belege": []}],
+       "folgetermin": {"wann": "in 2 Wochen", "zweck": null, "belege": []},
+       "aufgaben": [{"art": "kostenvoranschlag", "text": "Kostenvoranschlag Krone", "frist": null, "belege": []},
+                    {"art": "termin", "text": "Termin vereinbaren", "frist": "in 2 Wochen", "belege": []}],
+       "nicht_zuordenbar": []},
+     "leistungen": [], "offene_rueckfragen": 0, "hinweis": null, "kartei_text": "Kurzfassung: Platzhalter"}
+    """
+
+    static let aufgaben = """
+    [{"id": "A1", "behandlung_id": "B2", "art": "termin", "text": "Termin vereinbaren", "frist": "in drei, vier Wochen",
+      "termin_von": "2027-02-01", "termin_bis": "2027-02-08", "status": "offen", "erledigt_am": null,
+      "erledigt_von_kuerzel": null, "patient": {"id": "P1", "externe_id": "POS-0000", "anzeigename": "Platzhalter A"},
+      "behandler_kuerzel": "DR-A", "datum": "2027-01-11", "erstellt_am": "2027-01-11T09:00:00.000Z"}]
+    """
+
+    static let tagesplan = """
+    [{"termin_id": "T1", "beginn": "2027-01-25T08:00:00.000Z", "ende": "2027-01-25T08:30:00.000Z", "titel": "Kontrolle",
+      "behandler_id": "U1", "behandler_kuerzel": "DR-A",
+      "patient": {"id": "P1", "externe_id": "POS-0000", "anzeigename": "Platzhalter A", "geburtsjahr": null, "einwilligung": null},
+      "behandlung": null,
+      "letzte_kurzfassung": {"datum": "2027-01-11", "text": "Zahn 47 stark zerstört.", "behandler_kuerzel": "DR-A", "behandlung_id": "B2"}}]
+    """
+
     static let rueckfragen = """
     [{"id": "Q1", "nr": 1, "typ": "zahn_unklar", "regel": "V4", "feld": "befunde[0]",
       "frage": "Welcher Zahn?", "zitate": [{"abschnitt": "a-0004", "zitat": "der dahinter", "zeit": "03:12"}],
@@ -50,6 +84,54 @@ final class ModelleTests: XCTestCase {
         XCTAssertEqual(e.inhalt.therapie.first?.anaesthesie?.praeparat, "Platzhalter B")
         XCTAssertEqual(e.leistungen.first?.position, "POS-0000")
         XCTAssertNil(e.inhalt.folgetermin)
+    }
+
+    func testEntwurf10HatLeereNeueFelder() throws {
+        let e = try JSONCoding.decoder.decode(Entwurf.self, from: Data(Beispiel.entwurf.utf8))
+        XCTAssertNil(e.inhalt.kurzfassung)
+        XCTAssertEqual(e.inhalt.aufgaben, [])
+        XCTAssertEqual(e.inhalt.aufklaerung.first?.risiken, [])
+        XCTAssertNil(e.inhalt.aufklaerung.first?.zustimmung)
+    }
+
+    func testEntwurf11Dekodieren() throws {
+        let e = try JSONCoding.decoder.decode(Entwurf.self, from: Data(Beispiel.entwurf11.utf8))
+        XCTAssertEqual(e.inhalt.kurzfassung?.text, "Zahn 47 stark zerstört. Patientin überlegt noch.")
+        let a = try XCTUnwrap(e.inhalt.aufklaerung.first)
+        XCTAssertEqual(a.kosten.first?.text, "Krone etwa 850 Euro")
+        XCTAssertNil(a.fragen.first?.antwort)
+        XCTAssertEqual(a.zustimmung?.text, "Bedenkzeit erbeten")
+        XCTAssertEqual(e.inhalt.aufgaben.map(\.art), ["kostenvoranschlag", "termin"])
+        // Bearbeitbare Felder zeigen auf die richtigen JSON-Pointer
+        let pfade = e.inhalt.bearbeitbareFelder.map(\.pfad)
+        XCTAssertEqual(pfade.first, "/kurzfassung/text")
+        XCTAssertTrue(pfade.contains("/aufklaerung/0/kosten/0/text"))
+        XCTAssertTrue(pfade.contains("/aufklaerung/0/fragen/0/antwort"))
+        XCTAssertTrue(pfade.contains("/aufgaben/1/text"))
+    }
+
+    func testAufgabenUndTagesplan() throws {
+        let a = try XCTUnwrap(JSONCoding.decoder.decode([Aufgabe].self, from: Data(Beispiel.aufgaben.utf8)).first)
+        XCTAssertEqual(a.artText, "Termin")
+        XCTAssertFalse(a.erledigt)
+        XCTAssertEqual(a.patient.name, "Platzhalter A")
+        XCTAssertEqual(Zeit.zeitraum(von: a.terminVon, bis: a.terminBis), "01.02.–08.02.2027")
+        XCTAssertEqual(Zeit.zeitraum(von: "2027-01-25", bis: "2027-01-25"), "25.01.2027")
+        XCTAssertNil(Zeit.zeitraum(von: nil, bis: nil))
+        let t = try XCTUnwrap(JSONCoding.decoder.decode([TagesplanEintrag].self, from: Data(Beispiel.tagesplan.utf8)).first)
+        XCTAssertEqual(t.letzteKurzfassung?.datum, "2027-01-11")
+        XCTAssertEqual(Zeit.tag("2027-01-11"), "11.01.2027")
+    }
+
+    func testZustimmungsKnoepfe() throws {
+        let json = """
+        [{"id": "Q2", "nr": 1, "typ": "zustimmung_unklar", "regel": "V16", "feld": "aufklaerung[0].zustimmung",
+          "frage": "Platzhalter", "zitate": [], "knoepfe": ["zugestimmt", "abgelehnt", "bedenkzeit"],
+          "beantwortet": false, "antwort_art": null, "antwort": null}]
+        """
+        let r = try XCTUnwrap(JSONCoding.decoder.decode([Rueckfrage].self, from: Data(json.utf8)).first)
+        XCTAssertEqual(r.knoepfe.map(r.knopfTitel), ["Zugestimmt", "Abgelehnt", "Bedenkzeit erbeten"])
+        XCTAssertFalse(r.erlaubtFreitext)
     }
 
     func testRueckfragenDekodieren() throws {
@@ -161,5 +243,47 @@ final class ZeitTests: XCTestCase {
         XCTAssertEqual(Zeit.kurz(gestern, jetzt: jetzt), "gestern")
         XCTAssertEqual(Zeit.minuten(ms: 1_680_000), "28 Min.")
         XCTAssertNil(Zeit.minuten(ms: nil))
+    }
+}
+
+final class LiveTests: XCTestCase {
+    func testCRC32WieZlib() {
+        XCTAssertEqual(CRC32.berechne(Data("123456789".utf8)), 0xCBF4_3926)
+    }
+
+    /// Byte-genau wie `baue_block(3, 48000, bytes(range(16)))` in server/chairside/live.py.
+    func testBlockWieServer() {
+        let block = LiveBlock.baue(seq: 3, startSample: 48000, pcm: Data(0 ..< 16))
+        let hex = block.map { String(format: "%02x", $0) }.joined()
+        XCTAssertEqual(hex, "435341310300000080bb0000000000000400000088e2cece000102030405060708090a0b0c0d0e0f")
+    }
+
+    func testNachrichten() {
+        XCTAssertEqual(LiveNachricht.lies(#"{"typ": "hallo", "naechste_seq": 5, "format": "x", "fehlt": [2, 3]}"#),
+                       .hallo(naechsteSeq: 5, fehlt: [2, 3]))
+        XCTAssertEqual(LiveNachricht.lies(#"{"typ": "ack", "bis_seq": 9}"#), .ack(bisSeq: 9))
+        XCTAssertEqual(LiveNachricht.lies(#"{"typ": "pegel", "L": -20.5, "R": -30, "clipping": false, "mono": true}"#),
+                       .pegel(links: -20.5, rechts: -30, uebersteuert: false, mono: true))
+        XCTAssertEqual(LiveNachricht.lies(#"{"typ": "fehlt", "seq": [1]}"#), .fehlt([1]))
+        XCTAssertEqual(LiveNachricht.lies(#"{"typ": "gestoppt"}"#), .gestoppt)
+        XCTAssertNil(LiveNachricht.lies("kaputt"))
+    }
+}
+
+final class BearbeitenTests: XCTestCase {
+    func testFelderUndPatch() throws {
+        let e = try JSONCoding.decoder.decode(Entwurf.self, from: Data(Beispiel.entwurf.utf8))
+        let felder = e.inhalt.bearbeitbareFelder
+        XCTAssertEqual(felder.map(\.pfad), ["/anlass/text", "/befunde/0/beschreibung", "/therapie/0/beschreibung", "/aufklaerung/0/inhalt"])
+        XCTAssertEqual(felder[1].titel, "Befund 36 MO")
+        XCTAssertEqual(felder[1].patch(neuerText: "neu"), [["op": "replace", "path": "/befunde/0/beschreibung", "value": "neu"]])
+    }
+
+    func testIchMitEinstellungen() throws {
+        let json = #"{"benutzer_id": "U1", "kuerzel": "DR-A", "anzeigename": "Dr. Platzhalter A", "rollen": ["arzt"], "geraet_id": "G1", "geraet_typ": "ipad", "raum_id": "R1", "methode": "pin", "einstellungen": {"nach_aufnahme": "spaeter"}}"#
+        let ich = try JSONCoding.decoder.decode(Ich.self, from: Data(json.utf8))
+        XCTAssertEqual(ich.nachAufnahme, .spaeter)
+        let ohne = json.replacingOccurrences(of: #", "einstellungen": {"nach_aufnahme": "spaeter"}"#, with: "")
+        XCTAssertEqual(try JSONCoding.decoder.decode(Ich.self, from: Data(ohne.utf8)).nachAufnahme, .sofort)
     }
 }

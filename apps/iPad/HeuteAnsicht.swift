@@ -2,76 +2,111 @@ import ChairsideKern
 import ChairsideUI
 import SwiftUI
 
-/// Erste Fassung des Tagesplans: Liste „Heute“ aus dem Kalender des Raums.
-/// Gruppiert wie im Mockup, Aufnahme folgt in der nächsten Etappe.
+/// Raumgerät iPad: Tagesplan („Heute“), Aufnahme und – je nach Einstellung – gleich Prüfen und Freigeben.
 struct HeuteAnsicht: View {
     @Environment(AppZustand.self) private var zustand
-    @State private var termine: [TagesplanEintrag] = []
-    @State private var auswahl: String?
-    @State private var fehler: String?
+    @State private var raum: RaumModell?
+    @State private var einstellungenOffen = false
 
     var body: some View {
-        NavigationSplitView {
-            List(selection: $auswahl) {
-                if let fehler {
-                    Section { FehlerText(fehler) }
-                }
-                ForEach(gruppen, id: \.titel) { g in
-                    Section(g.titel) {
-                        ForEach(g.termine) { t in zeile(t).tag(t.terminId) }
+        Group {
+            if let raum {
+                switch raum.schritt {
+                case .plan:
+                    PlanAnsicht(raum: raum, einstellungenOffen: $einstellungenOffen)
+                case let .aufnahme(a):
+                    IPadAufnahmeAnsicht(aufnahme: a, darfVerwerfen: raum.ich.benutzerId == a.behandlerId)
+                case let .pruefen(e):
+                    NavigationStack {
+                        IPadEintragAnsicht(eintrag: e)
+                            .toolbar {
+                                ToolbarItem(placement: .topBarLeading) {
+                                    Button {
+                                        Task { await raum.zumPlan() }
+                                    } label: {
+                                        Label("Tagesplan", systemImage: "chevron.backward")
+                                    }
+                                }
+                            }
                     }
                 }
-            }
-            .navigationTitle("Heute")
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Menu {
-                        Button("Abmelden") { Task { await zustand.abmelden() } }
-                    } label: {
-                        Image(systemName: "person.crop.circle")
-                    }
-                }
-            }
-            .refreshable { await laden() }
-        } detail: {
-            if let t = termine.first(where: { $0.terminId == auswahl }) {
-                detail(t)
+            } else if let fehler = raumFehler {
+                ContentUnavailableView("Kein Raum", systemImage: "door.left.hand.closed", description: Text(fehler))
             } else {
-                ContentUnavailableView("Termin wählen", systemImage: "calendar")
+                ProgressView()
             }
         }
+        .onChange(of: zustand.ich) { _, neu in
+            if let neu { raum?.ich = neu }
+        }
+        .sheet(isPresented: $einstellungenOffen) {
+            IPadEinstellungen().environment(zustand)
+        }
         .task {
+            guard let api = zustand.api, let ich = zustand.ich, let raumId = ich.raumId ?? zustand.kopplung?.raumId else { return }
+            let r = RaumModell(api: api, ich: ich, raumId: raumId, praxis: zustand.praxis)
+            raum = r
+            // Tagesplan alle 15 s auffrischen. Später ersetzt durch Ereignisse über /ws/ereignisse.
             while !Task.isCancelled {
-                await laden()
+                if case .plan = r.schritt { await r.laden() }
                 try? await Task.sleep(for: .seconds(15))
             }
         }
     }
 
-    private struct Gruppe {
-        let titel: String
-        let termine: [TagesplanEintrag]
+    private var raumFehler: String? {
+        zustand.ich?.raumId ?? zustand.kopplung?.raumId == nil
+            ? "Dieses iPad ist keinem Raum zugeordnet. Beim Koppeln einen Raum wählen." : nil
     }
+}
 
-    private var gruppen: [Gruppe] {
-        let jetzt = Date()
-        var erledigt: [TagesplanEintrag] = [], aktuell: [TagesplanEintrag] = [], spaeter: [TagesplanEintrag] = []
-        for t in termine {
-            let beginn = Zeit.lies(t.beginn) ?? jetzt
-            let ende = Zeit.lies(t.ende) ?? jetzt
-            let status = t.behandlung.map { Behandlungsstatus(roh: $0.status) }
-            if let status, status != .angelegt, status != .aufnahme, status != .abgebrochen {
-                erledigt.append(t)
-            } else if status == .aufnahme || (beginn <= jetzt && jetzt < ende) {
-                aktuell.append(t)
-            } else if ende <= jetzt {
-                erledigt.append(t)
+// MARK: - Tagesplan
+
+private struct PlanAnsicht: View {
+    @Environment(AppZustand.self) private var zustand
+    @Bindable var raum: RaumModell
+    @Binding var einstellungenOffen: Bool
+
+    var body: some View {
+        NavigationSplitView {
+            List(selection: $raum.auswahl) {
+                if raum.fehler != nil || raum.hinweis != nil {
+                    Section {
+                        FehlerText(raum.fehler)
+                        if let h = raum.hinweis {
+                            Label(h, systemImage: "checkmark.circle").foregroundStyle(.secondary)
+                        }
+                    }
+                }
+                ForEach(raum.gruppen) { g in
+                    Section(g.titel) {
+                        ForEach(g.termine) { t in zeile(t).tag(t.terminId) }
+                    }
+                }
+            }
+            .navigationTitle(raum.raumName)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Menu {
+                        Text(zustand.ich?.anzeigename ?? "")
+                        Button("Einstellungen", systemImage: "gearshape") { einstellungenOffen = true }
+                        Button("Abmelden", systemImage: "rectangle.portrait.and.arrow.right") {
+                            Task { await zustand.abmelden() }
+                        }
+                    } label: {
+                        Image(systemName: "person.crop.circle")
+                    }
+                    .accessibilityLabel("Konto")
+                }
+            }
+            .refreshable { await raum.laden() }
+        } detail: {
+            if let t = raum.gewaehlt {
+                detail(t)
             } else {
-                spaeter.append(t)
+                ContentUnavailableView("Termin wählen", systemImage: "calendar")
             }
         }
-        return [Gruppe(titel: "Jetzt", termine: aktuell), Gruppe(titel: "Später", termine: spaeter),
-                Gruppe(titel: "Erledigt", termine: erledigt)].filter { !$0.termine.isEmpty }
     }
 
     private func zeile(_ t: TagesplanEintrag) -> some View {
@@ -91,10 +126,10 @@ struct HeuteAnsicht: View {
     }
 
     @ViewBuilder private func badge(_ t: TagesplanEintrag) -> some View {
-        if t.patient?.einwilligung == nil {
+        if let s = raum.status(t) {
+            StatusBadge(status: s)
+        } else if t.patient?.einwilligung == nil {
             StatusBadge("Einwilligung fehlt", art: .offen)
-        } else if let b = t.behandlung {
-            StatusBadge(status: Behandlungsstatus(roh: b.status))
         } else {
             StatusBadge("Geplant", art: .neutral)
         }
@@ -107,40 +142,112 @@ struct HeuteAnsicht: View {
                 if let b = Zeit.lies(t.beginn), let e = Zeit.lies(t.ende) {
                     Text("\(Zeit.uhrzeit(b))–\(Zeit.uhrzeit(e))").monospacedDigit()
                 }
-                if let k = t.behandlerKuerzel { Text(k) }
+                Text(raum.behandlerName(t))
                 badge(t)
             }
             .font(.title3)
             .foregroundStyle(.secondary)
+            if let titel = t.titel { Text(titel).font(.title3) }
+            if let k = t.letzteKurzfassung { LetztesMal(k, gross: true) }
             Spacer()
-            // Eine Hauptaktion, ganz unten, mindestens 96 pt (DESIGN.md). Aufnahme kommt in Etappe 2.
-            Button {} label: {
-                Label("Aufnahme starten", systemImage: "mic.fill")
-                    .font(.title2.weight(.semibold))
-                    .frame(maxWidth: .infinity, minHeight: 96)
-            }
-            .buttonStyle(.borderedProminent)
-            .buttonBorderShape(.roundedRectangle(radius: Radius.ipadKnopf))
-            .disabled(true)
-            Text("Die Aufnahme kommt in der nächsten Etappe.")
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-                .frame(maxWidth: .infinity)
+            hauptaktion(t)
         }
         .padding(32)
         .navigationBarTitleDisplayMode(.inline)
     }
 
-    private func laden() async {
-        guard let api = zustand.api, let raum = zustand.ich?.raumId ?? zustand.kopplung?.raumId else {
-            fehler = "Dieses iPad ist keinem Raum zugeordnet. Beim Koppeln einen Raum wählen."
-            return
+    /// Eine Hauptaktion, ganz unten, mindestens 96 pt (DESIGN.md).
+    @ViewBuilder private func hauptaktion(_ t: TagesplanEintrag) -> some View {
+        switch raum.moeglichkeit(t) {
+        case .aufnehmen:
+            grosserKnopf("Aufnahme starten", symbol: "mic.fill", laeuft: raum.startet) {
+                Task { await raum.aufnahmeStarten(t) }
+            }
+            Text("Vor dem Start: Beide Sender eingeschaltet und angesteckt?")
+                .font(.footnote).foregroundStyle(.secondary).frame(maxWidth: .infinity)
+        case .einwilligungFehlt:
+            grosserKnopf("Aufnahme starten", symbol: "mic.fill", laeuft: false) {}
+                .disabled(true)
+            Text("Ohne gültige Einwilligung keine Aufnahme. Bitte am Empfang erfassen.")
+                .font(.footnote).foregroundStyle(.secondary).frame(maxWidth: .infinity)
+        case .haengendeAufnahme:
+            Text("Für diesen Termin läuft am Server noch eine Aufnahme, aber nicht auf diesem Gerät (z. B. nach einem Neustart der App).")
+                .foregroundStyle(.secondary)
+            grosserKnopf("Aufnahme beenden", symbol: "stop.fill", laeuft: false) {
+                Task { await raum.haengendeBeenden(t) }
+            }
+        case .oeffnen:
+            grosserKnopf("Eintrag öffnen", symbol: "doc.text", laeuft: false) { raum.oeffnen(t) }
+        case .nichts:
+            EmptyView()
         }
-        do {
-            termine = try await api.tagesplan(raumId: raum)
-            fehler = nil
-        } catch {
-            fehler = error.localizedDescription
+    }
+
+    private func grosserKnopf(_ titel: String, symbol: String, laeuft: Bool, aktion: @escaping () -> Void) -> some View {
+        Button(action: aktion) {
+            HStack(spacing: 12) {
+                if laeuft { ProgressView().tint(.white) } else { Image(systemName: symbol) }
+                Text(titel)
+            }
+            .font(.title2.weight(.semibold))
+            .frame(maxWidth: .infinity, minHeight: 96)
+        }
+        .buttonStyle(.borderedProminent)
+        .buttonBorderShape(.roundedRectangle(radius: Radius.ipadKnopf))
+        .disabled(laeuft)
+    }
+}
+
+// MARK: - Einstellungen
+
+struct IPadEinstellungen: View {
+    @Environment(AppZustand.self) private var zustand
+    @Environment(\.dismiss) private var schliessen
+    @State private var fehler: String?
+    @State private var laeuft = false
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                if zustand.ich?.istArzt == true {
+                    Section {
+                        Picker("Nach der Aufnahme", selection: Binding(
+                            get: { zustand.ich?.nachAufnahme ?? .sofort },
+                            set: { wert in setzen(wert) })) {
+                            Text("Gleich hier prüfen und freigeben").tag(Einstellungen.NachAufnahme.sofort)
+                            Text("Speichern, später am Mac").tag(Einstellungen.NachAufnahme.spaeter)
+                        }
+                        .pickerStyle(.inline)
+                        .labelsHidden()
+                        .disabled(laeuft)
+                    } header: {
+                        Text("Nach der Aufnahme")
+                    } footer: {
+                        Text("Gilt für dich auf allen Geräten der Praxis. Rückfragen kannst du in beiden Fällen auch später beantworten.")
+                    }
+                    if let fehler { Section { FehlerText(fehler) } }
+                } else {
+                    Text("Für Assistenz gibt es hier keine Einstellungen.").foregroundStyle(.secondary)
+                }
+            }
+            .navigationTitle("Einstellungen")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) { Button("Fertig") { schliessen() } }
+            }
+        }
+    }
+
+    private func setzen(_ wert: Einstellungen.NachAufnahme) {
+        laeuft = true
+        Task {
+            defer { laeuft = false }
+            do {
+                try await zustand.nachAufnahmeSetzen(wert)
+                fehler = nil
+            } catch {
+                fehler = error.localizedDescription
+            }
         }
     }
 }

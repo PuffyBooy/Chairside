@@ -35,6 +35,7 @@ targets:
         CFBundleDisplayName: Chairside
         LSApplicationCategoryType: public.app-category.medical
         NSHumanReadableCopyright: ""
+        NSMicrophoneUsageDescription: Chairside nimmt das Behandlungsgespräch auf, wenn du die Aufnahme startest (Raum-Mac).
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true
     settings:
@@ -44,6 +45,11 @@ targets:
         # Ohne Team: lokal signieren („Sign to Run Locally“)
         CODE_SIGN_IDENTITY: "-"
         ENABLE_HARDENED_RUNTIME: YES
+    # Mikrofon trotz Hardened Runtime (Raum-Mac). Datei erzeugt XcodeGen.
+    entitlements:
+      path: Mac/Chairside.entitlements
+      properties:
+        com.apple.security.device.audio-input: true
     scheme: {}
   ChairsideiPad:
     type: application
@@ -67,6 +73,8 @@ targets:
           - UIInterfaceOrientationLandscapeRight
         NSLocalNetworkUsageDescription: Chairside verbindet sich mit dem Zentralserver der Praxis im lokalen Netz.
         NSMicrophoneUsageDescription: Chairside nimmt das Behandlungsgespräch auf, wenn du die Aufnahme startest.
+        # Aufnahme läuft weiter, wenn das Display kurz ausgeht oder die App im Hintergrund ist
+        UIBackgroundModes: [audio]
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true
     settings:

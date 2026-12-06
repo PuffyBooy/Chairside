@@ -6,7 +6,7 @@ from __future__ import annotations
 from datetime import timedelta
 from typing import Any
 
-from chairside import audit
+from chairside import audit, aufgaben
 from chairside.behandlung import loesche_audio
 from chairside.db import Transaktion
 from chairside.kern import Kern
@@ -74,6 +74,8 @@ def loeschlauf(k: Kern) -> dict[str, Any]:
         for b in k.conn.execute("SELECT id FROM behandlung WHERE audio_geloescht_am IS NOT NULL").fetchall():
             if k.audio_pfad(b["id"]).exists():
                 bericht["ueberfaellig"].append({"behandlung_id": b["id"], "grund": "audio_datei_noch_da"})
+        # Kurzfassungen und erledigte Aufgaben (eigene Fristen, Stammdaten-Schlüssel)
+        aufgaben.loeschlauf(k, bericht)
         if bericht["audio_geloescht"] or bericht["inhalte_geloescht"]:
             audit.schreibe(k.conn, k.uhr, akteur, "loeschlauf", "system", "loeschung",
                            {"anzahl": len(bericht["audio_geloescht"]) + len(bericht["inhalte_geloescht"])})  # fmt: skip

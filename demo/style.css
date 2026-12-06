@@ -530,3 +530,25 @@ button.kennzahl:hover { border-color: var(--akzent); }
 .pin-dialog .taste { width: 72px; height: 72px; font-size: 28px; }
 .ipad-blatt { max-width: 560px; background: var(--ipad-hintergrund); }
 .ipad-blatt .gruppe { background: #fff; }
+
+/* Kurzfassung, Letztes Mal, Aufgaben (Schema 1.1) */
+.feld.kurz { background: var(--akzent-toenung); border-radius: 8px; padding: 11px 10px; border-bottom-color: transparent; margin-bottom: 4px; }
+.feld.kurz > span:nth-child(2) { font-weight: 500; }
+.ipad-felder .z.kurz { background: var(--akzent-toenung); }
+.ipad-felder .z.kurz .z-text { font-weight: 500; }
+.letztes { display: block; }
+.letztes small { display: block; color: var(--text-gedaempft); font-size: .88em; margin-top: 2px; }
+.aufgabe-zeile { padding: 2px 0 6px; }
+.aufgabe-zeile .zitat { margin-top: 1px; }
+.feld-hinweis { display: block; font-size: .88em; margin-top: 2px; }
+.ipad-felder .z small.gedaempft { display: inline; text-transform: none; letter-spacing: 0; font-size: .9em; }
+.ipad-hinweis.klein { font-size: 13px; margin-top: 8px; text-align: left; padding: 0 18px; }
+.aufgaben-gruppe { margin-bottom: 12px; }
+.aufgaben-gruppe .kachel-titel .n { margin-left: auto; font-size: 12px; font-weight: 500; color: var(--text-gedaempft); }
+.aufgabe { display: grid; grid-template-columns: 26px 1fr auto; gap: 12px; align-items: center; padding: 10px 0; border-top: 1px solid var(--linie-fein); font-size: 14.5px; }
+.aufgabe small { display: block; color: var(--text-gedaempft); font-size: 13px; margin-top: 2px; }
+.aufgabe.erledigt b { color: var(--text-gedaempft); text-decoration: line-through; font-weight: 500; }
+.abhaken { width: 24px; height: 24px; border-radius: 6px; border: 1.5px solid var(--text-blass); background: #fff; display: grid; place-items: center; padding: 0; color: #fff; cursor: pointer; }
+.abhaken svg { width: 16px; height: 16px; }
+.aufgabe.erledigt .abhaken { background: var(--akzent); border-color: var(--akzent); }
+.abhaken:focus-visible { outline: 2px solid var(--akzent); outline-offset: 2px; }

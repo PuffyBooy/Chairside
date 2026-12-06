@@ -103,3 +103,16 @@ ZIFFERN_WORT = {
     8: "acht",
     9: "neun",
 }
+
+# Verben, mit denen das Modell einen Auftrag formuliert ("Kostenvoranschlag erstellen"). Sie zählen bei
+# Aufgaben nicht für die Belegdeckung (V3), weil sie nichts Inhaltliches behaupten.
+AUFTRAGSVERBEN = frozenset(
+    ["erstellen", "machen", "vereinbaren", "schicken", "senden", "ausstellen", "vorbereiten", "anrufen",
+     "zurückrufen", "bestellen", "einplanen", "ausmachen", "termin", "folgetermin", "auftrag"]
+)  # fmt: skip
+
+# Wörter, die eine Kurzfassung als Überblick braucht, ohne etwas zu behaupten (V15).
+KURZFASSUNG_META = frozenset(
+    ["aufgeklärt", "aufklärung", "besprochen", "heute", "behandlung", "behandelt", "zusätzlich", "sowie",
+     "erfolgt", "dokumentiert"]
+)  # fmt: skip

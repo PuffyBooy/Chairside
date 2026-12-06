@@ -75,6 +75,10 @@ class PruefungEinstellungen:
     max_vergessen_rueckfragen: int = 3
     max_sichtbare_rueckfragen: int = 7
     leer_ab_sekunden_arztsprache: float = 120.0
+    # V15 Kurzfassung: höchstens so lang, und ihre Wörter stehen zu diesem Anteil auch sonst im Eintrag
+    kurzfassung_max_saetze: int = 3
+    kurzfassung_max_zeichen: int = 400
+    kurzfassung_deckung_min: float = 0.8
     # V8: Pflichtangaben je Therapietyp (Praxis-Einstellung, Platzhalter)
     pflicht_aufklaerung_bei: list[str] = field(default_factory=lambda: ["extraktion", "wurzelbehandlung"])
     pflicht_praeparat_bei_anaesthesie: bool = True
@@ -117,6 +121,10 @@ class ServerEinstellungen:
     frist_inhalte_tage: int = 30
     frist_abbruch_tage: int = 7
     frist_audio_tage: int = 7
+    # Schema 1.1: Kurzfassung für den nächsten Termin (ein Recall liegt oft 6–12 Monate später) und
+    # erledigte Aufgaben. Vorschlag, Anwalt prüfen (Plan 9.4).
+    frist_kurzfassung_tage: int = 400
+    frist_aufgaben_tage: int = 30
     # Live-Aufnahme (Plan 5.3, 11)
     ack_intervall_s: float = 2.0
     pegel_intervall_s: float = 1.0
