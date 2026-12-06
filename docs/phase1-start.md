@@ -16,7 +16,13 @@ Stand: 6. Dezember 2026. Alles läuft lokal am Mac, nichts geht ins Internet au�
 
 ## 1. Einmalig einrichten (ca. 20 min plus Downloads)
 
-Im Terminal am MacBook:
+**Am einfachsten mit einem Befehl** (macht alles aus diesem Abschnitt, siehe [entwicklung.md](entwicklung.md)):
+
+```bash
+bash -c "$(curl -fsSL https://raw.githubusercontent.com/PuffyBooy/Chairside/main/scripts/setup-mac.sh)"
+```
+
+Oder Schritt für Schritt im Terminal am MacBook:
 
 ```bash
 # Apple-Entwicklerwerkzeuge (git, Compiler)
