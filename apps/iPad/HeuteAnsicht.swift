@@ -148,6 +148,7 @@ private struct PlanAnsicht: View {
             .font(.title3)
             .foregroundStyle(.secondary)
             if let titel = t.titel { Text(titel).font(.title3) }
+            if let k = t.letzteKurzfassung { LetztesMal(k, gross: true) }
             Spacer()
             hauptaktion(t)
         }

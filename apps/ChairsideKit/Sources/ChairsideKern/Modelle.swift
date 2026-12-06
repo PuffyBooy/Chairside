@@ -62,6 +62,8 @@ public struct Ich: Codable, Equatable, Sendable {
 
     public var istArzt: Bool { rollen.contains("arzt") }
     public var istAssistenz: Bool { rollen.contains("assistenz") }
+    /// Aufgaben aus freigegebenen Einträgen sehen und abhaken (Ärzt:innen, Assistenz, Verwaltung).
+    public var siehtAufgaben: Bool { rollen.contains { ["arzt", "assistenz", "verwaltung"].contains($0) } }
     public var istAdmin: Bool { rollen.contains("admin") }
 
     /// Rollenbezeichnung für die Seitenleiste.
@@ -137,8 +139,17 @@ public struct Patient: Codable, Identifiable, Hashable, Sendable {
     public let anzeigename: String?
     public let geburtsjahr: Int?
     public let einwilligung: Einwilligung?
+    /// Nur in `GET /patienten/{id}`, nur für Ärzt:innen und Assistenz.
+    public let letzteKurzfassung: LetzteKurzfassung?
 
     public var name: String { anzeigename ?? externeId }
+}
+
+/// „Letztes Mal“: Kurzfassung der letzten freigegebenen Behandlung (Schema 1.1).
+public struct LetzteKurzfassung: Codable, Hashable, Sendable {
+    public let datum: String
+    public let text: String
+    public let behandlerKuerzel: String?
 }
 
 public struct TagesplanEintrag: Codable, Identifiable, Hashable, Sendable {
@@ -155,6 +166,8 @@ public struct TagesplanEintrag: Codable, Identifiable, Hashable, Sendable {
     public let behandlerKuerzel: String?
     public let patient: Patient?
     public let behandlung: KurzBehandlung?
+    /// Was beim letzten Mal war (null für Verwaltung oder beim ersten Termin).
+    public let letzteKurzfassung: LetzteKurzfassung?
 
     public var id: String { terminId }
 }
@@ -232,11 +245,115 @@ public struct Therapie: Codable, Hashable, Sendable {
     public let belege: [Beleg]
 }
 
+/// Aufklärungsprotokoll (Schema 1.1): was zu einem Thema besprochen wurde, jeweils mit Zitat.
 public struct Aufklaerung: Codable, Hashable, Sendable {
     public let thema: String
     public let inhalt: String
-    public let patientReaktion: String?
+    public let risiken: [TextFeld]
+    public let alternativen: [TextFeld]
+    public let kosten: [TextFeld]
+    public let fragen: [PatientenFrage]
+    public let zustimmung: Zustimmung?
     public let belege: [Beleg]
+    /// Nur in alten Entwürfen (Schema 1.0); der Server hebt sie beim Lesen an.
+    public let patientReaktion: String?
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        thema = try c.decode(String.self, forKey: .thema)
+        inhalt = try c.decode(String.self, forKey: .inhalt)
+        risiken = try c.decodeIfPresent([TextFeld].self, forKey: .risiken) ?? []
+        alternativen = try c.decodeIfPresent([TextFeld].self, forKey: .alternativen) ?? []
+        kosten = try c.decodeIfPresent([TextFeld].self, forKey: .kosten) ?? []
+        fragen = try c.decodeIfPresent([PatientenFrage].self, forKey: .fragen) ?? []
+        zustimmung = try c.decodeIfPresent(Zustimmung.self, forKey: .zustimmung)
+        belege = try c.decode([Beleg].self, forKey: .belege)
+        patientReaktion = try c.decodeIfPresent(String.self, forKey: .patientReaktion)
+    }
+}
+
+public struct PatientenFrage: Codable, Hashable, Sendable {
+    public let frage: String
+    public let antwort: String?
+    public let belege: [Beleg]
+}
+
+public struct Zustimmung: Codable, Hashable, Sendable {
+    /// `zugestimmt`, `abgelehnt` oder `bedenkzeit`
+    public let ergebnis: String
+    public let belege: [Beleg]
+
+    public var text: String { Zustimmung.text(ergebnis) }
+
+    public static func text(_ ergebnis: String) -> String {
+        switch ergebnis {
+        case "zugestimmt": return "Zugestimmt"
+        case "abgelehnt": return "Abgelehnt"
+        case "bedenkzeit": return "Bedenkzeit erbeten"
+        default: return ergebnis
+        }
+    }
+}
+
+/// Auftrag im Entwurf (Schema 1.1). Wird erst bei der Freigabe zur `Aufgabe` in der Zentrale.
+public struct EntwurfAufgabe: Codable, Hashable, Sendable {
+    public let art: String
+    public let text: String
+    public let frist: String?
+    public let belege: [Beleg]
+}
+
+/// Aufgabe für die Assistenz (`GET /aufgaben`). Ohne Zitate und ohne Transkript.
+public struct Aufgabe: Codable, Identifiable, Hashable, Sendable {
+    public struct PatientKurz: Codable, Hashable, Sendable {
+        public let id: String
+        public let externeId: String
+        public let anzeigename: String?
+
+        public var name: String { anzeigename ?? externeId }
+    }
+
+    public let id: String
+    public let behandlungId: String
+    public let art: String
+    public let text: String
+    public let frist: String?
+    /// Terminvorschlag aus der gesagten Frist (YYYY-MM-DD), sonst null
+    public let terminVon: String?
+    public let terminBis: String?
+    public let status: String
+    public let erledigtAm: String?
+    public let erledigtVonKuerzel: String?
+    public let patient: PatientKurz
+    public let behandlerKuerzel: String?
+    public let datum: String
+
+    public var erledigt: Bool { status == "erledigt" }
+    public var artText: String { Aufgabe.artText(art) }
+
+    public static func artText(_ art: String) -> String {
+        switch art {
+        case "termin": return "Termin"
+        case "kostenvoranschlag": return "Kostenvoranschlag"
+        case "labor": return "Labor"
+        case "rezept": return "Rezept"
+        case "ueberweisung": return "Überweisung"
+        case "rueckruf": return "Rückruf"
+        default: return "Sonstiges"
+        }
+    }
+
+    public static func symbol(_ art: String) -> String {
+        switch art {
+        case "termin": return "calendar.badge.plus"
+        case "kostenvoranschlag": return "eurosign.circle"
+        case "labor": return "shippingbox"
+        case "rezept": return "pills"
+        case "ueberweisung": return "arrow.turn.up.right"
+        case "rueckruf": return "phone"
+        default: return "checklist"
+        }
+    }
 }
 
 public struct Folgetermin: Codable, Hashable, Sendable {
@@ -253,13 +370,31 @@ public struct NichtZuordenbar: Codable, Hashable, Sendable {
 
 public struct Eintrag: Codable, Hashable, Sendable {
     public let schemaVersion: String
+    /// 2–3 Sätze oben im Eintrag (Schema 1.1)
+    public let kurzfassung: TextFeld?
     public let anlass: TextFeld?
     public let anamneseAenderungen: [TextFeld]
     public let befunde: [Befund]
     public let therapie: [Therapie]
     public let aufklaerung: [Aufklaerung]
     public let folgetermin: Folgetermin?
+    /// Aufträge für die Assistenz (Schema 1.1)
+    public let aufgaben: [EntwurfAufgabe]
     public let nichtZuordenbar: [NichtZuordenbar]
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        schemaVersion = try c.decode(String.self, forKey: .schemaVersion)
+        kurzfassung = try c.decodeIfPresent(TextFeld.self, forKey: .kurzfassung)
+        anlass = try c.decodeIfPresent(TextFeld.self, forKey: .anlass)
+        anamneseAenderungen = try c.decode([TextFeld].self, forKey: .anamneseAenderungen)
+        befunde = try c.decode([Befund].self, forKey: .befunde)
+        therapie = try c.decode([Therapie].self, forKey: .therapie)
+        aufklaerung = try c.decode([Aufklaerung].self, forKey: .aufklaerung)
+        folgetermin = try c.decodeIfPresent(Folgetermin.self, forKey: .folgetermin)
+        aufgaben = try c.decodeIfPresent([EntwurfAufgabe].self, forKey: .aufgaben) ?? []
+        nichtZuordenbar = try c.decode([NichtZuordenbar].self, forKey: .nichtZuordenbar)
+    }
 }
 
 public struct Leistung: Codable, Identifiable, Hashable, Sendable {
@@ -308,6 +443,9 @@ public struct Rueckfrage: Codable, Identifiable, Hashable, Sendable {
 
     /// Ob die Antwort ein Freitext sein darf, den der Server ins Feld übernimmt (Zahn, Flächen).
     public var erlaubtFreitext: Bool { typ == "zahn_unklar" || typ == "flaeche_unklar" }
+
+    /// Beschriftung eines Antwortknopfs (Zustimmung: „Bedenkzeit erbeten“ statt `bedenkzeit`).
+    public func knopfTitel(_ knopf: String) -> String { typ == "zustimmung_unklar" ? Zustimmung.text(knopf) : knopf }
 
     /// Beschriftung für den Freitext-Knopf.
     public var freitextBeschriftung: String { typ == "zahn_unklar" ? "Anderer Zahn" : "Flächen angeben" }

@@ -346,7 +346,7 @@ private struct RueckfrageBlock: View {
     @ViewBuilder private var antworten: some View {
         HStack(spacing: 8) {
             ForEach(rueckfrage.knoepfe, id: \.self) { k in
-                knopf(k) { await eintrag.beantworten(rueckfrage, art: .vorschlag, wert: k) }
+                knopf(rueckfrage.knopfTitel(k)) { await eintrag.beantworten(rueckfrage, art: .vorschlag, wert: k) }
             }
             if rueckfrage.erlaubtFreitext {
                 Button(rueckfrage.freitextBeschriftung) { freitextOffen.toggle() }

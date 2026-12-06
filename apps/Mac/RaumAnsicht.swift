@@ -129,6 +129,7 @@ struct RaumAnsicht: View {
             let zeit = Zeit.lies(t.beginn).flatMap { b in Zeit.lies(t.ende).map { "\(Zeit.uhrzeit(b))–\(Zeit.uhrzeit($0))" } }
             Text([zeit, t.titel, raum.behandlerName(t)].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "))
                 .foregroundStyle(Farbe.textGedaempft)
+            if let k = t.letzteKurzfassung { LetztesMal(k) }
             Spacer()
             HStack {
                 Spacer()

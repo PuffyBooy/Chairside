@@ -201,6 +201,9 @@ public extension Eintrag {
         let felder = Dictionary(uniqueKeysWithValues: bearbeitbareFelder.map { ($0.pfad, $0) })
         func zahn(_ fdi: String?, _ fl: [String]) -> String { [fdi ?? "Zahn ?", fl.joined()].filter { !$0.isEmpty }.joined(separator: " ") }
         var z: [AnzeigeZeile] = []
+        if let k = kurzfassung {
+            z.append(.init(id: "/kurzfassung/text", titel: "Kurzfassung", text: k.text, belege: k.belege, feld: felder["/kurzfassung/text"]))
+        }
         if let a = anlass { z.append(.init(id: "/anlass/text", titel: "Anlass", text: a.text, belege: a.belege, feld: felder["/anlass/text"])) }
         for (i, a) in anamneseAenderungen.enumerated() {
             let p = "/anamnese_aenderungen/\(i)/text"
@@ -223,10 +226,32 @@ public extension Eintrag {
             let p = "/aufklaerung/\(i)/inhalt"
             z.append(.init(id: p, titel: "Aufklärung", text: "\(a.thema): \(a.inhalt)" + (a.patientReaktion.map { ", \($0)" } ?? ""),
                            belege: a.belege, feld: felder[p]))
+            // Aufklärungsprotokoll: jeder Punkt mit eigenem Zitat
+            for (liste, punkte, name) in [("risiken", a.risiken, "Risiko"), ("alternativen", a.alternativen, "Alternative"),
+                                          ("kosten", a.kosten, "Kosten")] {
+                for (j, punkt) in punkte.enumerated() {
+                    let pp = "/aufklaerung/\(i)/\(liste)/\(j)/text"
+                    z.append(.init(id: pp, titel: "Aufklärung", text: "\(name): \(punkt.text)", belege: punkt.belege, feld: felder[pp]))
+                }
+            }
+            for (j, q) in a.fragen.enumerated() {
+                let pp = "/aufklaerung/\(i)/fragen/\(j)/antwort"
+                z.append(.init(id: pp, titel: "Aufklärung", text: "Frage: \(q.frage)" + (q.antwort.map { " – \($0)" } ?? ""),
+                               belege: q.belege, feld: felder[pp]))
+            }
+            if let zu = a.zustimmung {
+                z.append(.init(id: "/aufklaerung/\(i)/zustimmung", titel: "Aufklärung", text: "Entscheidung: \(zu.text)",
+                               belege: zu.belege, feld: nil))
+            }
         }
         if let f = folgetermin {
             z.append(.init(id: "/folgetermin/wann", titel: "Folgetermin", text: [f.wann, f.zweck].compactMap { $0 }.joined(separator: " · "),
                            belege: f.belege, feld: felder["/folgetermin/wann"]))
+        }
+        for (i, a) in aufgaben.enumerated() {
+            let p = "/aufgaben/\(i)/text"
+            z.append(.init(id: p, titel: "Aufgaben", text: "\(Aufgabe.artText(a.art)): \(a.text)" + (a.frist.map { " (\($0))" } ?? ""),
+                           belege: a.belege, feld: felder[p]))
         }
         return z
     }

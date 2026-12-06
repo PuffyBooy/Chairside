@@ -23,6 +23,7 @@ public extension Eintrag {
     var bearbeitbareFelder: [BearbeitbaresFeld] {
         func zahn(_ fdi: String?, _ fl: [String]) -> String { [fdi ?? "?", fl.joined()].filter { !$0.isEmpty }.joined(separator: " ") }
         var f: [BearbeitbaresFeld] = []
+        if let k = kurzfassung { f.append(.init(pfad: "/kurzfassung/text", titel: "Kurzfassung", text: k.text, belege: k.belege)) }
         if let a = anlass { f.append(.init(pfad: "/anlass/text", titel: "Anlass", text: a.text, belege: a.belege)) }
         for (i, a) in anamneseAenderungen.enumerated() {
             f.append(.init(pfad: "/anamnese_aenderungen/\(i)/text", titel: "Anamnese", text: a.text, belege: a.belege))
@@ -35,8 +36,21 @@ public extension Eintrag {
         }
         for (i, a) in aufklaerung.enumerated() {
             f.append(.init(pfad: "/aufklaerung/\(i)/inhalt", titel: "Aufklärung \(a.thema)", text: a.inhalt, belege: a.belege))
+            for (liste, punkte, name) in [("risiken", a.risiken, "Risiko"), ("alternativen", a.alternativen, "Alternative"),
+                                          ("kosten", a.kosten, "Kosten")] {
+                for (j, p) in punkte.enumerated() {
+                    f.append(.init(pfad: "/aufklaerung/\(i)/\(liste)/\(j)/text", titel: "\(name) (\(a.thema))", text: p.text, belege: p.belege))
+                }
+            }
+            for (j, q) in a.fragen.enumerated() {
+                f.append(.init(pfad: "/aufklaerung/\(i)/fragen/\(j)/antwort", titel: "Antwort auf „\(q.frage)“",
+                               text: q.antwort ?? "", belege: q.belege))
+            }
         }
         if let ft = folgetermin { f.append(.init(pfad: "/folgetermin/wann", titel: "Folgetermin", text: ft.wann, belege: ft.belege)) }
+        for (i, a) in aufgaben.enumerated() {
+            f.append(.init(pfad: "/aufgaben/\(i)/text", titel: "Aufgabe \(Aufgabe.artText(a.art))", text: a.text, belege: a.belege))
+        }
         return f
     }
 }
