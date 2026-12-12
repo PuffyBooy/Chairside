@@ -87,6 +87,13 @@ def befehl(args: argparse.Namespace) -> int:
     if was == "vorfuehrung":
         return _vorfuehrung(args, e)
 
+    if was == "testmodus":
+        from chairside import testmodus
+
+        return testmodus.starte(
+            e, testmodus.datenordner(e, getattr(args, "daten", None)), args.neu, args.termine
+        )
+
     if was == "openapi":
         from chairside.api import erzeuge_app
 
@@ -175,7 +182,8 @@ def befehl(args: argparse.Namespace) -> int:
     raise ValueError(f"unbekannt: {was}")
 
 
-def _start(args: argparse.Namespace, e: Einstellungen, k: Kern) -> int:
+def _baue_server(e: Einstellungen, k: Kern, ohne_tls: bool) -> tuple[Any, str]:
+    """uvicorn-Server mit App, eingebautem Worker und ASR; gestartet wird er vom Aufrufer."""
     import uvicorn
 
     from chairside import tls
@@ -184,7 +192,6 @@ def _start(args: argparse.Namespace, e: Einstellungen, k: Kern) -> int:
     from chairside.worker import Worker
 
     tls_ordner = k.daten / "tls"
-    ohne_tls = args.ohne_tls
     if not ohne_tls and not (tls_ordner / "server.pem").exists():
         tls.erzeuge(tls_ordner, _hostnamen())
     fingerabdruck = None if ohne_tls else tls.ca_fingerabdruck(tls_ordner / "ca.pem")
@@ -198,10 +205,7 @@ def _start(args: argparse.Namespace, e: Einstellungen, k: Kern) -> int:
 
         AsrLive(k.zweitverbindung()).starte_thread()
     richte_ein()
-    print(f"Chairside-Server auf {adresse} (API-Doku: {adresse}/docs)", file=sys.stderr)
-    if ohne_tls:
-        print("WARNUNG: ohne TLS. Nur zum Entwickeln auf diesem Rechner (127.0.0.1)!", file=sys.stderr)
-    uvicorn.run(
+    konfig = uvicorn.Config(
         app,
         host="127.0.0.1" if ohne_tls else e.server.host,
         port=e.server.port,
@@ -210,6 +214,15 @@ def _start(args: argparse.Namespace, e: Einstellungen, k: Kern) -> int:
         log_config=None,
         access_log=False,  # Pfade enthalten IDs; Zugriffe stehen im Audit
     )
+    return uvicorn.Server(konfig), adresse
+
+
+def _start(args: argparse.Namespace, e: Einstellungen, k: Kern) -> int:
+    server, adresse = _baue_server(e, k, args.ohne_tls)
+    print(f"Chairside-Server auf {adresse} (API-Doku: {adresse}/docs)", file=sys.stderr)
+    if args.ohne_tls:
+        print("WARNUNG: ohne TLS. Nur zum Entwickeln auf diesem Rechner (127.0.0.1)!", file=sys.stderr)
+    server.run()
     return 0
 
 
@@ -284,6 +297,12 @@ def baue_parser(sub: argparse._SubParsersAction) -> None:  # type: ignore[type-a
     x.add_argument("--pin", help="nur für Skripte; sonst wird gefragt")
     x = w.add_parser("start", help="API (und eingebauten Worker) starten")
     x.add_argument("--ohne-tls", action="store_true", help="nur lokal zum Entwickeln, bindet an 127.0.0.1")
+    x = w.add_parser(
+        "testmodus",
+        help="alles in einem: Server, Testdaten, freie Termine, Kopplungscode (eigener Ordner ../daten/testmodus)",
+    )
+    x.add_argument("--neu", action="store_true", help="Testmodus-Ordner vorher löschen (App neu koppeln)")
+    x.add_argument("--termine", type=int, default=4, help="Anzahl freier Termine ab jetzt (Standard 4)")
     w.add_parser("worker", help="Worker als eigenen Prozess starten")
     w.add_parser("asr", help="Live-Spracherkennung als eigenen Prozess starten")
     x = w.add_parser("zertifikat", help="Server-Zertifikat neu ausstellen")

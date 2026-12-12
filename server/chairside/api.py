@@ -728,22 +728,31 @@ def erzeuge_app(k: Kern, ca_fingerabdruck: str | None = None, server_adresse: st
         token = (ws.headers.get("authorization") or "").removeprefix("Bearer ") or ws.query_params.get(
             "token", ""
         )
-        try:
+
+        def anmelden() -> tuple[Sitzung, int]:
             with k.sperre:
                 s = auth.sitzung_aus_token(k.conn, k.uhr, k.e.server, token)
-                letzte = k.conn.execute("SELECT COALESCE(MAX(id), 0) FROM ereignis").fetchone()[0]
+                return s, k.conn.execute("SELECT COALESCE(MAX(id), 0) FROM ereignis").fetchone()[0]
+
+        try:
+            s, letzte = await asyncio.to_thread(anmelden)
         except Problem:
             await ws.close(code=4401)
             return
         ziele = [f"benutzer:{s.benutzer_id}"] + ([f"raum:{s.raum_id}"] if s.raum_id else ["zentrale"])
+
+        def neue_ereignisse(ab: int) -> list[Any]:
+            # Im Thread, nie in der Ereignisschleife: Sonst blockiert sie, während eine Anfrage die Sperre hält
+            with k.sperre:
+                return k.conn.execute(
+                    f"SELECT * FROM ereignis WHERE id > ? AND ziel IN ({','.join('?' * len(ziele))}) ORDER BY id",
+                    (ab, *ziele),
+                ).fetchall()
+
         await ws.accept()
         try:
             while True:
-                with k.sperre:
-                    neu = k.conn.execute(
-                        f"SELECT * FROM ereignis WHERE id > ? AND ziel IN ({','.join('?' * len(ziele))}) ORDER BY id",
-                        (letzte, *ziele),
-                    ).fetchall()
+                neu = await asyncio.to_thread(neue_ereignisse, letzte)
                 for e in neu:
                     await ws.send_json({"id": e["id"], "typ": e["typ"], **json.loads(e["nutzlast"])})
                     letzte = e["id"]

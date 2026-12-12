@@ -44,6 +44,23 @@ bash apps/oeffnen.sh
 
 `oeffnen.sh` installiert beim ersten Mal [XcodeGen](https://github.com/yonaskolb/XcodeGen) über Homebrew, erzeugt `apps/Chairside.xcodeproj` aus `apps/project.yml` und öffnet Xcode. Das Projekt selbst liegt nicht im Repo; nach einem `git pull` einfach wieder `bash apps/oeffnen.sh`.
 
+## Schnellstart: Testmodus (ein Befehl)
+
+Zum Ausprobieren am eigenen Mac reicht ein Terminal:
+
+```bash
+cd ~/Entwicklung/Chairside/server
+uv run chairside server testmodus
+```
+
+Das macht alles auf einmal: eigener Datenordner `../daten/testmodus` (getrennt vom echten Server), Zertifikat, Server starten, Testdaten (Ärztin `DR-A`, Assistenz `AS-B`, Raum 1, Platzhalter-Patient:in mit Einwilligung), **4 freie Termine ab jetzt** in Raum 1 und ein Kopplungscode für die Mac-App als Raum-Mac. Das Kopplungs-JSON liegt danach in der Zwischenablage: in der App ins Feld „Server-Adresse“ einfügen (⌘V), „Koppeln“. Die PINs stehen in der Ausgabe. Strg+C beendet den Server.
+
+- Jeder Neustart legt weitere freie Termine an. Gekoppelt bleibt die App.
+- `--neu` löscht den Testmodus-Ordner und fängt von vorne an (dann in der App „Gerät entkoppeln“ und neu koppeln).
+- War die App vorher mit einem anderen Datenordner gekoppelt: in den Einstellungen „Gerät entkoppeln“.
+
+Die einzelnen Schritte unten braucht man nur noch für den echten Server.
+
 ## Server für die Apps vorbereiten
 
 Die Apps brauchen den echten Server mit TLS (die Vorführung allein reicht nicht, weil sie einen Wegwerf-Ordner nimmt).

@@ -51,6 +51,7 @@ def fuehre_durch(
     asr_schritt: Callable[[], Any] | None = None,
     offen_lassen: bool = False,
     nur_termin: bool = False,
+    termine: int = 1,
 ) -> dict[str, Any]:
     uhr = uhr or Uhr()
     sag("1. Admin koppelt den Mac in der Zentrale und meldet sich mit PIN an")
@@ -93,12 +94,16 @@ def fuehre_durch(
                                    "beginn": iso(beginn), "ende": iso(beginn + timedelta(minutes=30)),
                                    "titel": "Kontrolle (Platzhalter)"})  # fmt: skip
     if nur_termin:
-        # Für die eigene Aufnahme in der App: Termin läuft ab jetzt 30 min, ohne Behandlung
-        sag(
-            f"   Termin in Raum 1 von {beginn:%H:%M} bis {beginn + timedelta(minutes=30):%H:%M}, bereit für die Aufnahme"
-        )
+        # Für eigene Aufnahmen in der App: freie Termine ab jetzt, alle 20 min, noch ohne Behandlung
+        ids = [termin["id"]]
+        for i in range(1, termine):
+            weiterer = beginn + timedelta(minutes=20 * i)
+            ids.append(mac.post("/termine", {"patient_id": p["id"], "raum_id": raum, "behandler_id": arzt_id,
+                                             "beginn": iso(weiterer), "ende": iso(weiterer + timedelta(minutes=20)),
+                                             "titel": "Kontrolle (Platzhalter)"})["id"])  # fmt: skip
+        sag(f"   {len(ids)} freie(r) Termin(e) in Raum 1 ab {beginn:%H:%M}, bereit für die Aufnahme")
         mac.abmelden()
-        return {"termin_id": termin["id"]}
+        return {"termin_id": ids[0], "termin_ids": ids, "raum_id": raum}
 
     sag("5. Assistenz meldet sich am iPad an, sieht den Tagesplan und startet die Behandlung")
     ipad.anmelden_pin("AS-B", PIN_ASSISTENZ)
