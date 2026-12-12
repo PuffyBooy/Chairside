@@ -56,6 +56,15 @@ def test_vorfuehrung_offen_lassen(praxis: Praxis) -> None:
     assert zeile["status"] == ergebnis["status"]
 
 
+def test_vorfuehrung_nur_termin(praxis: Praxis) -> None:
+    """Für die eigene Aufnahme in der App: Termin ab jetzt, noch ohne Behandlung."""
+    code = praxis.admin.post("/geraete/kopplungscode", {"typ": "mac", "name": "Mac 2"})["code"]
+    ergebnis = fuehre_durch(praxis.c, code, "ADMIN", "907153", sag=lambda _: None,
+                            uhr=praxis.uhr, nur_termin=True)  # fmt: skip
+    zeile = praxis.k.conn.execute("SELECT id FROM behandlung WHERE termin_id = ?", (ergebnis["termin_id"],))
+    assert zeile.fetchone() is None
+
+
 def test_kopplungscode_fuer_ipad(praxis: Praxis) -> None:
     from chairside.server import notfall_kopplungscode
 

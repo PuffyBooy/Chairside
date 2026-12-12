@@ -94,7 +94,12 @@ Signierung: Ohne Apple-Entwicklerkonto signiert Xcode „lokal“. Das reicht am
 
 ## Aufnahme ausprobieren
 
-1. Termin anlegen, der jetzt läuft (die Vorführung legt welche an; Einwilligung muss vorhanden sein).
+1. Termin anlegen, der jetzt läuft. Die Vorführung mit `--offen-lassen` verbraucht ihren Termin selbst; für eine eigene Aufnahme gibt es einen frischen Termin (ab jetzt, 30 min, Raum 1, mit Einwilligung):
+
+   ```bash
+   uv run chairside server kopplungscode --kuerzel ADMIN
+   uv run chairside server vorfuehrung --url https://localhost:8443 --code <CODE> --kuerzel ADMIN --nur-termin
+   ```
 2. Am iPad (oder Raum-Mac) den Termin antippen, **Aufnahme starten**. Beim ersten Mal fragt das System nach dem Mikrofon.
 3. DJI Mic 2: Empfänger per USB-C ans iPad / an den Mac, beide Sender einschalten, Empfänger auf **Stereo** stellen (Sender 1 = links = Ärzt:in, Sender 2 = rechts = Patient:in). Die Pegel zeigen, ob beide ankommen. Steht „Beide Kanäle gleich“, liefert der Empfänger Mono oder ein Sender fehlt.
 4. Am Mac muss der Empfänger unter *Systemeinstellungen → Ton → Eingabe* gewählt sein.

@@ -239,7 +239,14 @@ def _vorfuehrung(args: argparse.Namespace, e: Einstellungen) -> int:
         with httpx.Client(base_url=args.url, verify=str(ca) if ca.exists() and args.url.startswith("https") else True,
                           timeout=600, trust_env=False) as c:  # fmt: skip
             fuehre_durch(
-                c, args.code, args.kuerzel, pin, wav=wav, ws_fabrik=ws_fabrik, offen_lassen=args.offen_lassen
+                c,
+                args.code,
+                args.kuerzel,
+                pin,
+                wav=wav,
+                ws_fabrik=ws_fabrik,
+                offen_lassen=args.offen_lassen,
+                nur_termin=args.nur_termin,
             )
         return 0
 
@@ -301,5 +308,10 @@ def baue_parser(sub: argparse._SubParsersAction) -> None:  # type: ignore[type-a
         "--offen-lassen",
         action="store_true",
         help="nach dem Entwurf aufhören (Rückfragen und Freigabe in der App)",
+    )
+    x.add_argument(
+        "--nur-termin",
+        action="store_true",
+        help="nur Testdaten und einen Termin ab jetzt anlegen (für eine Aufnahme in der App, mit --url)",
     )
     s.set_defaults(f=befehl)
