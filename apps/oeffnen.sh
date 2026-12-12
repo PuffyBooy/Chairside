@@ -12,6 +12,9 @@ fi
 if ! command -v xcodegen >/dev/null 2>&1; then
   echo "Installiere XcodeGen (einmalig) ..."
   brew install xcodegen
+  # Für scripts/uninstall-mac.sh: XcodeGen kam von uns, darf wieder weg
+  mkdir -p "$HOME/Library/Application Support/Chairside"
+  echo "brew:xcodegen" >>"$HOME/Library/Application Support/Chairside/setup-protokoll.txt"
 fi
 
 xcodegen generate --spec project.yml

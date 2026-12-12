@@ -38,6 +38,13 @@ abbruch() {
   printf '%s✗ %s%s\n' "$rot" "$1" "$normal" >&2
   exit 1
 }
+# Merkt sich, was dieses Skript selbst neu installiert hat. scripts/uninstall-mac.sh schlägt dann
+# genau das zum Entfernen vor und lässt Werkzeuge in Ruhe, die schon vorher da waren.
+PROTOKOLL="$HOME/Library/Application Support/Chairside/setup-protokoll.txt"
+merke() {
+  mkdir -p "$(dirname "$PROTOKOLL")"
+  grep -qsx "$1" "$PROTOKOLL" || echo "$1" >>"$PROTOKOLL"
+}
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -73,6 +80,7 @@ else
   xcode-select --install || true
   echo "Ein Fenster zur Installation ist aufgegangen. Bitte dort auf 'Installieren' klicken."
   until xcode-select -p >/dev/null 2>&1; do sleep 10; done
+  merke clt
   ok "installiert"
 fi
 
@@ -87,6 +95,7 @@ else
   echo "Homebrew wird installiert. Dabei fragt macOS nach deinem Mac-Passwort."
   /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
   eval "$(/opt/homebrew/bin/brew shellenv)"
+  merke homebrew
   ok "installiert"
 fi
 if ! grep -qs 'brew shellenv' "$HOME/.zprofile"; then
@@ -97,9 +106,17 @@ fi
 
 # ---------------------------------------------------------------------------------------------
 schritt "Werkzeuge: uv, git, ollama"
+for w in uv git ollama; do
+  brew list --formula "$w" >/dev/null 2>&1 || merke "brew:$w"
+done
 brew install uv git ollama
 if ((MIT_AUDACITY)); then
-  if [[ -d "/Applications/Audacity.app" ]]; then ok "Audacity schon installiert"; else brew install --cask audacity; fi
+  if [[ -d "/Applications/Audacity.app" ]]; then
+    ok "Audacity schon installiert"
+  else
+    brew install --cask audacity
+    merke cask:audacity
+  fi
 fi
 ok "Werkzeuge bereit"
 
@@ -159,6 +176,7 @@ ok "Sprachmodell in chairside.toml: ollama:${MODELL}"
 
 schritt "Commit-Checks (pre-commit)"
 cd "$ZIEL"
+[[ -d "$HOME/.cache/pre-commit" ]] || merke precommit
 uv run --project server pre-commit install --install-hooks --hook-type pre-commit --hook-type pre-push >/dev/null
 ok "Prüfungen laufen ab jetzt vor jedem Commit (schnell) und vor jedem Push (Tests)"
 if [[ -z "$(git config user.name || true)" ]]; then
@@ -205,4 +223,5 @@ ${fett}Fertig.${normal} Nächste Schritte (Anleitung: docs/phase1-start.md, Absc
 
 Aktualisieren: dieses Skript einfach noch einmal laufen lassen (scripts/setup-mac.sh).
 Neuen Stand zum Testen: scripts/setup-mac.sh --branch test
+Alles wieder entfernen: scripts/uninstall-mac.sh (fragt vor jedem Punkt)
 EOF
