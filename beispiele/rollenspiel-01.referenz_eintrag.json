@@ -1,5 +1,6 @@
 {
-  "schema_version": "1.0",
+  "schema_version": "1.1",
+  "kurzfassung": {"text": "Füllung 36 MO undicht, Komposit erneuert. Aufgeklärt über vorübergehende Empfindlichkeit, zugestimmt. Kontrolle in 3–4 Wochen.", "belege": []},
   "anlass": {"text": "Schmerzen unten links seit einer Woche, kälteempfindlich", "belege": []},
   "anamnese_aenderungen": [{"text": "neues Blutdruckmittel seit zwei Monaten (Platzhalter A)", "belege": []}],
   "befunde": [
@@ -11,8 +12,13 @@
      "beschreibung": "Füllung erneuert", "belege": []}
   ],
   "aufklaerung": [
-    {"thema": "Füllung", "inhalt": "vorübergehende Empfindlichkeit, bei tiefer Karies später evtl. Wurzelbehandlung", "patient_reaktion": "einverstanden", "belege": []}
+    {"thema": "Füllung", "inhalt": "Erneuerung der Füllung mit Komposit",
+     "risiken": [{"text": "vorübergehende Empfindlichkeit", "belege": []},
+                 {"text": "bei tiefer Karies später evtl. Wurzelbehandlung", "belege": []}],
+     "alternativen": [], "kosten": [], "fragen": [],
+     "zustimmung": {"ergebnis": "zugestimmt", "belege": []}, "belege": []}
   ],
   "folgetermin": {"wann": "in 3–4 Wochen", "zweck": "Kontrolle", "belege": []},
+  "aufgaben": [{"art": "termin", "text": "Termin vereinbaren: Kontrolle", "frist": "in 3–4 Wochen", "belege": []}],
   "nicht_zuordenbar": []
 }

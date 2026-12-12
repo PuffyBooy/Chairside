@@ -12,6 +12,7 @@ from datetime import date, datetime, time, timedelta
 from typing import Any
 
 from chairside import audit
+from chairside.aufgaben import letzte_kurzfassung
 from chairside.auth import WIEN, Sitzung
 from chairside.db import Transaktion
 from chairside.fehler import Problem, nicht_gefunden, rolle_fehlt
@@ -97,7 +98,10 @@ def patient(k: Kern, s: Sitzung, pid: str) -> dict[str, Any]:
     p = k.conn.execute("SELECT * FROM patient WHERE id = ?", (pid,)).fetchone()
     if p is None:
         raise nicht_gefunden("Patient:in")
-    return _patient_dict(k, p)
+    d = _patient_dict(k, p)
+    morgen = k.uhr.jetzt().astimezone(WIEN).date() + timedelta(days=1)
+    d["letzte_kurzfassung"] = letzte_kurzfassung(k, s, pid, morgen)
+    return d
 
 
 def patienten_suchen(k: Kern, s: Sitzung, suche: str) -> list[dict[str, Any]]:
@@ -238,5 +242,7 @@ def tagesplan(k: Kern, s: Sitzung, raum_id: str, tag: date) -> list[dict[str, An
             "behandler_kuerzel": behandler["kuerzel"] if behandler else None,
             "patient": _patient_dict(k, p) if p else None,
             "behandlung": {"id": b["id"], "status": b["status"]} if b else None,
+            # Was beim letzten Mal war (nur Ärzt:innen und Assistenz, sonst null)
+            "letzte_kurzfassung": letzte_kurzfassung(k, s, p["id"], tag) if p else None,
         })  # fmt: skip
     return plan

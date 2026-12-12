@@ -245,7 +245,7 @@ private struct IPadRueckfrage: View {
         let spalten = [GridItem(.adaptive(minimum: 150), spacing: 12)]
         LazyVGrid(columns: spalten, alignment: .leading, spacing: 12) {
             ForEach(rueckfrage.knoepfe, id: \.self) { k in
-                knopf(k, prominent: true) { await eintrag.beantworten(rueckfrage, art: .vorschlag, wert: k) }
+                knopf(rueckfrage.knopfTitel(k), prominent: true) { await eintrag.beantworten(rueckfrage, art: .vorschlag, wert: k) }
             }
             if rueckfrage.erlaubtFreitext {
                 knopf(rueckfrage.freitextBeschriftung) { freitextOffen.toggle() }

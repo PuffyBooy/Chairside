@@ -201,6 +201,19 @@ public final class ApiClient: @unchecked Sendable {
         try await json("GET", "/raeume/\(raumId)/tagesplan", abfrage: datum.map { ["datum": $0] } ?? [:])
     }
 
+    // MARK: Aufgaben für die Assistenz (entstehen bei der Freigabe)
+
+    /// Offene (Standard) oder erledigte Aufgaben.
+    public func aufgaben(erledigt: Bool = false) async throws -> [Aufgabe] {
+        try await json("GET", "/aufgaben", abfrage: ["status": erledigt ? "erledigt" : "offen"])
+    }
+
+    /// Abhaken oder wieder öffnen.
+    public func aufgabeSetzen(_ id: String, erledigt: Bool) async throws -> Aufgabe {
+        struct A: Encodable { let erledigt: Bool }
+        return try await json("POST", "/aufgaben/\(id)/erledigt", body: A(erledigt: erledigt))
+    }
+
     // MARK: Behandlung, Entwurf, Rückfragen
 
     public func behandlungen(status: String? = nil, datum: String? = nil, behandler: String? = nil) async throws -> [Behandlung] {

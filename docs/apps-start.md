@@ -8,7 +8,7 @@ Stand: 6. Dezember 2026. Native SwiftUI-Apps für Mac (Zentrale, Stil „Klar“
 - **Kopplung**: Server-Adresse, Kopplungscode und Fingerabdruck der Praxis-CA eingeben (oder das QR-JSON einfügen). Das Gerät erzeugt seinen Schlüssel im Secure Enclave, wenn möglich, sonst im Schlüsselbund.
 - **Zertifikat gepinnt**: Die App akzeptiert nur Server-Zertifikate, die von der Praxis-CA mit diesem Fingerabdruck stammen. Dafür schickt der Server jetzt Zertifikat und CA zusammen (siehe unten).
 - **Anmeldung**: Personenkacheln und PIN (6 Stellen). Am Mac nach der ersten PIN-Anmeldung das Angebot, Touch ID einzurichten; danach Anmeldung mit dem Finger.
-- **Mac, Seitenleiste** mit allen Bereichen aus DESIGN.md. Gebaut sind **Freigaben** und **Einstellungen**, der Rest zeigt „noch nicht gebaut“.
+- **Mac, Seitenleiste** mit allen Bereichen aus DESIGN.md. Gebaut sind **Freigaben**, **Aufgaben** und **Einstellungen**, der Rest zeigt „noch nicht gebaut“.
 - **Mac, Freigaben**: Filter (Offen, Mit Rückfrage, Heute freigegeben), Liste, Eintrag mit Rückfragen als gelber Block mit Zitat und Zeitstempel, Antwortknöpfe, Felder mit Zitat darunter, Stelle nachhören (nur Ärzt:in), Leistungen streichen, Freigabe mit Touch ID oder PIN, Kartei-Text kopieren, „Eingefügt“ bestätigen (danach löscht der Server das Audio).
 - **Regeln, wie besprochen**: Nur die behandelnde Ärztin / der behandelnde Arzt beantwortet Rückfragen und gibt frei, keine Vertretung. Assistenz sieht den Entwurf, aber kein Transkript, und kann nach der Freigabe kopieren und bestätigen. Der Server erzwingt das ohnehin, die App zeigt es nur an.
 - **Raumgeräte (Etappe 2)**: Jeder Behandlungsraum hat entweder ein iPad oder einen iMac, nie beides. Beide können dasselbe: Tagesplan des Raums, Aufnahme, Rückfragen beantworten, Text bearbeiten, Leistungen streichen, freigeben.
@@ -16,8 +16,12 @@ Stand: 6. Dezember 2026. Native SwiftUI-Apps für Mac (Zentrale, Stil „Klar“
   - **iMac im Raum** („Raum-Mac“): Wird der Mac beim Koppeln einem Raum zugeordnet, erscheint oben in der Seitenleiste **Behandlungsraum** mit demselben Ablauf im Stil „Klar“. Freigabe mit Touch ID oder PIN.
   - **Aufnahme**: Mikrofon wird auf 16 kHz, Stereo, 16 Bit gebracht und jede Sekunde als Block an `/ws/aufnahme` geschickt. Ein Block bleibt in der App, bis der Server ihn bestätigt. Fällt das WLAN aus, nimmt die App weiter auf und schickt alles nach. Pause hält das Mikrofon an. „Verwerfen“ (nur die behandelnde Ärztin / der Arzt) löscht die Aufnahme am Server.
   - **Nach der Aufnahme**: Jede Ärztin / jeder Arzt stellt einmal ein (Einstellungen), was nach dem Stopp passiert: **gleich am Raumgerät prüfen und freigeben** oder **speichern, später am Mac**. Gilt auf allen Geräten. Ein erledigter Termin lässt sich im Tagesplan jederzeit wieder öffnen.
-- **Text bearbeiten**: Anlass, Anamnese, Befund, Therapie, Aufklärung und Folgetermin lassen sich direkt ändern (`PATCH …/entwurf`). Zahn und Flächen laufen weiter über Rückfragen, damit die Leistungsregeln greifen.
+- **Text bearbeiten**: Kurzfassung, Anlass, Anamnese, Befund, Therapie, Aufklärung (auch einzelne Risiken, Kosten, Antworten), Folgetermin und Aufgaben lassen sich direkt ändern (`PATCH …/entwurf`). Zahn und Flächen laufen weiter über Rückfragen, damit die Leistungsregeln greifen.
 - **Einstellungen (Mac)**: Praxisname, Ort, Akzentfarbe mit Prüfung, Gerätedaten, Touch ID entfernen, Gerät entkoppeln.
+- **Mehr aus jeder Aufnahme (Schema 1.1)**:
+  - **Kurzfassung** steht ganz oben im Eintrag (bearbeitbar). Beim nächsten Termin derselben Person zeigt der Tagesplan am iPad und am Raum-Mac „Letztes Mal“ mit Datum und Kürzel. Das sehen Ärzt:innen und Assistenz, die Verwaltung nicht.
+  - **Aufklärungsprotokoll** im Abschnitt Aufklärung: Risiken, Alternativen, Kosten, Fragen der Patientin mit Antwort, Entscheidung. Jeder Punkt hat sein Zitat. Die Rückfrage „Hat die Patientin selbst so entschieden?“ hat die Knöpfe Zugestimmt, Abgelehnt und Bedenkzeit erbeten.
+  - **Aufgaben** stehen im Eintrag (prüfen, Text ändern) und werden bei der Freigabe zu Aufträgen. In der Mac-Seitenleiste gibt es den Bereich **Aufgaben** mit Zähler: Er ist nach Art gruppiert, zeigt Patient:in, die gesagte Frist und den Terminvorschlag. Aufgaben lassen sich abhaken und wieder öffnen. Zitate gibt es dort keine.
 
 ## Was noch fehlt (nächste Etappen)
 

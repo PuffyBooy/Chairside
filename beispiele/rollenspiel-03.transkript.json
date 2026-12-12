@@ -1,0 +1,17 @@
+{
+  "hinweis": "Erfundenes Rollenspiel (Beratung Krone mit Kosten und Bedenkzeit). Keine echten Personen, Beträge erfunden.",
+  "abschnitte": [
+    {"sprecher": "arzt", "text": "So, der Siebener unten rechts ist stark zerstört, da hält keine Füllung mehr."},
+    {"sprecher": "arzt", "text": "Ich würde eine Krone machen. Die Alternative wäre eine große Kompositfüllung, die hält aber nicht so lange."},
+    {"sprecher": "arzt", "text": "Bei der Krone kann es sein, dass der Zahn danach empfindlich ist oder später eine Wurzelbehandlung braucht."},
+    {"sprecher": "patient", "text": "Was kostet mich das ungefähr?"},
+    {"sprecher": "assistenz", "text": "Die Krone kommt auf etwa 850 Euro, die Kompositfüllung auf rund 180 Euro."},
+    {"sprecher": "patient", "text": "Und wie lange hält so eine Krone?"},
+    {"sprecher": "arzt", "text": "Das ist unterschiedlich, oft viele Jahre, versprechen kann ich nichts."},
+    {"sprecher": "patient", "text": "Ich muss mir das noch überlegen."},
+    {"sprecher": "arzt", "text": "Kein Problem. Wir machen Ihnen einen Kostenvoranschlag für die Krone und schicken ihn Ihnen."},
+    {"sprecher": "arzt", "text": "Heute nehme ich noch einen Abdruck oben und unten, der geht ins Labor für ein Modell."},
+    {"sprecher": "arzt", "text": "Und dann kommen Sie in zwei Wochen wieder, dann besprechen wir es."},
+    {"sprecher": "patient", "text": "Passt, danke."}
+  ]
+}

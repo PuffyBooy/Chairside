@@ -85,7 +85,7 @@ Stand: 6. Dezember 2026 · Rev. 3.2 (mit Alex' Antworten auf Q1–Q5 und Testrec
 ### 2.1 Prozesse
 
 ```
- Raum 1..3                                        Server (Mac, LAN)     
+ Raum 1..3                                        Server (Mac, LAN)  
 ┌───────────────────────┐   wss:// (Audio, Events) ┌────────────────────────────────────────────┐
 │ iPad-App "Raum"       │ ───────────────────────▶ │ api      FastAPI/uvicorn, :8443 TLS        │
 │  AVAudioEngine 2 Kan. │ ◀─────────────────────── │          Auth, REST, WebSockets, Audio-    │
@@ -815,6 +815,32 @@ Gegenüber Rev. 2 erweitert um Anamnese-Änderungen und Materialien; Leistungen 
 - `zahn_fdi` ist per Schema auf gültige Muster beschränkt (`^[1-4][1-8]$|^[5-8][1-5]$`).
 - Es gibt bewusst **kein** Feld für Diagnosevorschlag, Empfehlung, Prognose oder Risiko-Einschätzung. Was das Schema nicht kennt, kann das Modell nicht liefern.
 
+**Schema 1.1 (6.12.2026, Wunsch Alex: mehr aus jeder Aufnahme).** Drei Erweiterungen, alle mit Zitatpflicht und deterministisch geprüft (V15–V18 in 7.1). Gültig ist `server/chairside/schemas/eintrag.schema.json`.
+
+```json
+{
+  "schema_version": "1.1",
+  "kurzfassung": { "text": "2–3 Sätze, in 5 Sekunden lesbar", "belege": [ ... ] },
+  "aufklaerung": [
+    { "thema": "...", "inhalt": "ein Satz, worum es ging",
+      "risiken":      [ { "text": "...", "belege": [ ... ] } ],
+      "alternativen": [ { "text": "...", "belege": [ ... ] } ],
+      "kosten":       [ { "text": "Krone etwa [Betrag] Euro", "belege": [ ... ] } ],
+      "fragen":       [ { "frage": "...", "antwort": "... oder null", "belege": [ ... ] } ],
+      "zustimmung":   { "ergebnis": "zugestimmt | abgelehnt | bedenkzeit", "belege": [ ... ] },
+      "belege": [ ... ] }
+  ],
+  "aufgaben": [
+    { "art": "termin | kostenvoranschlag | labor | rezept | ueberweisung | rueckruf | sonstiges",
+      "text": "Auftrag in Kurzform", "frist": "wörtlich wie gesagt, z. B. in drei Wochen", "belege": [ ... ] }
+  ]
+}
+```
+
+- **Kurzfassung** steht oben im Eintrag und im Kartei-Text. Nach der Freigabe wird sie (mit dem Stammdaten-Schlüssel) für den **nächsten Termin** aufgehoben: Tagesplan und Akte zeigen „Letztes Mal" für Ärzt:innen und Assistenz, nicht für die Verwaltung.
+- **Aufklärungsprotokoll** ersetzt `patient_reaktion` (1.0). Eine Zustimmung wird nie aus einem Freitext geraten: Alte 1.0-Entwürfe werden beim Lesen angehoben, `patient_reaktion` bleibt als Satz im Inhalt, `zustimmung` ist `null`.
+- **Aufgaben** werden erst bei der **Freigabe** zu Aufträgen in der Zentrale (Tabelle `aufgabe`). Vorher sind sie Teil des Entwurfs und werden mit ihm geprüft und signiert. Für `termin` rechnet `fristen.py` aus der gesagten Frist einen Zeitraum aus („in drei, vier Wochen" → Tag + 21 bis + 28); unklare Fristen ergeben keinen Vorschlag statt eines geratenen. Die Assistenz sieht Art, Text, Frist, Vorschlag, Patient:in und Behandler:in, **keine Zitate**.
+
 ---
 
 ## 7. Prüfung, Rückfragen, Regel-Engine
@@ -837,12 +863,17 @@ Gegenüber Rev. 2 erweitert um Anamnese-Änderungen und Materialien; Leistungen 
 | V12 | Einträge in `nicht_zuordenbar` | je eine Rückfrage `nicht_zuordenbar` | nichts still verlieren |
 | V13 | Abschnitte mit Fachbegriffen (Glossar-Treffer, Zahnannotation), die in keinem Beleg vorkommen | Rückfrage `moeglicherweise_vergessen` (höchstens 3) | fängt Auslassungen |
 | V14 | Leerer Entwurf bei Aufnahme > 2 min mit Arzt-Sprache | Rückfrage `extraktion_fehlgeschlagen` | |
+| V15 | **Kurzfassung:** höchstens 3 Sätze / 400 Zeichen; ihre inhaltstragenden Wörter stehen zu ≥ 80 % im übrigen, geprüften Eintrag (Feldtexte und Zitate); jede Zahl und Zahnnummer kommt dort vor; ohne andere Felder wird sie entfernt | Rückfrage `kurzfassung_pruefen` | Zusammenfassen darf nichts Neues hinzufügen und nichts weitertragen, was die Prüfung entfernt hat |
+| V16 | **Sprecherrollen:** Risiken und Alternativen mit Beleg der Ärztin/des Arztes, Kosten von Ärzt:in oder Assistenz, Fragen von der Patientin/dem Patienten, Aufgaben nicht nur von der Patientin; Zustimmung nur mit sicherem Beleg der Patientin/des Patienten | Rückfrage `sprecher_unklar` bzw. `nur_patient_aussage`; bei Zustimmung `zustimmung_unklar` mit Knöpfen zugestimmt / abgelehnt / Bedenkzeit | Eine Zustimmung, die die Ärztin gesagt hat, ist keine |
+| V17 | **Zahlen:** jede Zahl in Anamnese, Risiko, Alternative, Kosten, Frage, Aufgabe und Folgetermin steht so in einem Zitat (Ziffern und Zahlwörter bis 9999) | Rückfrage `zahl_pruefen` | Ein falscher Betrag oder eine falsche Frist ist ein stiller Fehler, den V3 bei 60 % Deckung durchlässt |
+| V18 | Belegter Folgetermin ohne Termin-Aufgabe | Aufgabe `termin` wird abgeleitet (fester Text, Frist und Belege vom Folgetermin), keine Rückfrage | Die Assistenz soll keinen Folgetermin verpassen |
 
 Alle Schwellen stehen in `config.toml` und werden in M1/M2 auf dem Golden Set eingestellt. Jede ausgelöste Regel wird in `qualitaet.pruefregeln_ausgeloest` gezählt. Warum: So sehen wir, welche Regel nervt (zu viele Rückfragen) und welche wirklich Fehler fängt.
 
 ### 7.2 Rückfragen
 
-- Typen: `beleg_fehlt`, `formulierung_pruefen`, `zahn_unklar`, `flaeche_unklar`, `nur_patient_aussage`, `widerspruch`, `pflichtangabe_fehlt`, `asr_unsicher`, `sprecher_unklar`, `nicht_zuordenbar`, `moeglicherweise_vergessen`, `extraktion_fehlgeschlagen`.
+- Typen: `beleg_fehlt`, `formulierung_pruefen`, `zahn_unklar`, `flaeche_unklar`, `nur_patient_aussage`, `widerspruch`, `pflichtangabe_fehlt`, `asr_unsicher`, `sprecher_unklar`, `nicht_zuordenbar`, `moeglicherweise_vergessen`, `extraktion_fehlgeschlagen`; ab Schema 1.1 auch `kurzfassung_pruefen`, `zustimmung_unklar` (Antwort setzt die Entscheidung), `zahl_pruefen`.
+- Feldpfade können verschachtelt sein (`aufklaerung[0].kosten[1]`, `aufklaerung[0].zustimmung`). „Nicht dokumentieren" auf einem Thema erledigt die offenen Rückfragen zu seinen Teilen mit.
 - Jede Rückfrage hat: kurzen Fragetext aus Vorlage, ≥ 1 Zitat mit Zeitstempel, optional Knöpfe (Kandidaten), Freitext, „Nicht dokumentieren", Nachhören (5 s vor bis 2 s nach dem Zitat).
 - Reihenfolge: zuerst Zahn/Therapie, dann Aufklärung, dann Rest. Höchstens 7 Rückfragen auf einmal sichtbar; wenn mehr, Hinweis „Entwurf unsicher, bitte Transkript prüfen". Warum: 15 Rückfragen sind mehr Arbeit als selbst schreiben; dann soll das System das ehrlich sagen.
 - Antwort → Feld im Entwurf setzen → neue Entwurfsversion (`erzeugt_von=benutzer`) → Prüfung V4–V9 erneut nur für dieses Feld → Leistungen neu berechnen.
@@ -989,6 +1020,8 @@ Die Freigabe ist der rechtlich wichtigste Schritt und bekommt eine eigene, frisc
 | Entwurf ändern, Leistungen bearbeiten | ✓ | – | – | – |
 | **Freigeben** | ✓ eigene (Vertretung Q7) | – | – | – |
 | Übergabe bestätigen („eingefügt") | ✓ | ✓ | ✓ | – |
+| Aufgaben sehen und abhaken (Schema 1.1, ohne Zitate) | ✓ | ✓ | ✓ (Vorschlag, mit Alex klären) | – |
+| Kurzfassung „Letztes Mal" sehen | ✓ | ✓ | – | – |
 | Regeln, Lernbausteine freigeben | ✓ | – | – | – |
 | Benutzer, Geräte, System, Audit | – | – | – | ✓ |
 
@@ -1040,6 +1073,8 @@ Eine Datei pro Behandlung: Kopf (Format, Behandlungs-ID) + Folge von Datensätze
 | Kennzahlen (`qualitaet`) | unbegrenzt, enthält nur Zählungen | – |
 | Einwilligungen inkl. Dokument | solange als Nachweis nötig (Anwalt) | – |
 | Stimmprofil | bei Widerruf oder Austritt sofort | Aktion |
+| Kurzfassung für den nächsten Termin (Schema 1.1) | 400 Tage nach der Behandlung (`frist_kurzfassung_tage`, deckt den Jahres-Recall ab) | Zeit |
+| Aufgaben der Assistenz | offen: bis erledigt; erledigt: 30 Tage (`frist_aufgaben_tage`) | Zeit |
 | Technische Logs | 30 Tage | Zeit |
 | Sicherungen | 14 Tage rollierend | Zeit |
 

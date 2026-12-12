@@ -1,4 +1,12 @@
-"""Prüfregeln V1–V14. Jede Regel ist eine kleine Funktion; Schwellen in config.toml."""
+"""Prüfregeln V1–V18. Jede Regel ist eine kleine Funktion; Schwellen in config.toml.
+
+V1–V14 stehen im Plan 7.1. Mit Schema 1.1 (Kurzfassung, Aufklärungsprotokoll, Aufgaben) kommen dazu:
+V15 Kurzfassung enthält nur, was auch sonst im Eintrag steht (Länge, Wörter, Zahlen),
+V16 Sprecherrollen im Aufklärungsprotokoll (Risiken/Alternativen von der Ärztin, Fragen und Zustimmung
+    von der Patientin, Aufträge nicht nur von der Patientin),
+V17 jede Zahl in Kosten, Fristen, Fragen, Anamnese steht so im Zitat,
+V18 ein Folgetermin ohne Termin-Aufgabe bekommt eine (abgeleitet, keine Rückfrage).
+"""
 
 from __future__ import annotations
 
@@ -13,30 +21,63 @@ from rapidfuzz import fuzz
 from chairside.config import Einstellungen
 from chairside.modelle import Abschnitt, Rueckfrage, Transkript
 from chairside.normalisierung import flaechen_passen, ist_gueltige_fdi
-from chairside.pruefung.texte import STOPPWOERTER, SYNONYME, ZIFFERN_WORT
+from chairside.pruefung.texte import (
+    AUFTRAGSVERBEN,
+    KURZFASSUNG_META,
+    STOPPWOERTER,
+    SYNONYME,
+    ZIFFERN_WORT,
+)
+from chairside.pruefung.zahlen import zahlen_in
 
 ZAHN_PFLICHT = {"fuellung", "extraktion", "wurzelbehandlung", "krone_praep"}
 _WORT = re.compile(r"[\wäöüÄÖÜß]+")
+_SATZENDE = re.compile(r"[.!?]+(?:\s|$)")
+# Felder, deren Zahlen wörtlich im Zitat stehen müssen (V17)
+ZAHL_PFLICHT = {"anamnese", "kosten", "risiko", "alternative", "frage", "aufgabe", "folgetermin"}
+# Sprecher, von denen mindestens ein Beleg stammen muss (V16; V6 für Befund/Therapie bleibt eigen)
+SPRECHER_PFLICHT = {
+    "risiko": ({"arzt"}, "Ärztin/Arzt"),
+    "alternative": ({"arzt"}, "Ärztin/Arzt"),
+    "kosten": ({"arzt", "assistenz"}, "Ärztin/Arzt oder Assistenz"),
+    "frage": ({"patient"}, "Patient:in"),
+    "aufgabe": ({"arzt", "assistenz"}, "Ärztin/Arzt oder Assistenz"),
+}
+ZUSTIMMUNG_KNOEPFE = ["zugestimmt", "abgelehnt", "bedenkzeit"]
 
 
 @dataclass
 class Feld:
     pfad: str
-    art: str  # anlass, anamnese, befund, therapie, aufklaerung, folgetermin
+    # anlass, anamnese, befund, therapie, aufklaerung, folgetermin, kurzfassung, aufgabe,
+    # und im Aufklärungsprotokoll: risiko, alternative, kosten, frage, zustimmung
+    art: str
     daten: dict[str, Any]
     entfernt: bool = False
+    eltern: Feld | None = None
 
     def text(self) -> str:
         d = self.daten
         teile = {
             "anlass": [d.get("text")],
+            "kurzfassung": [d.get("text")],
             "anamnese": [d.get("text")],
             "befund": [d.get("beschreibung")],
             "therapie": [d.get("beschreibung"), d.get("material")],
             "aufklaerung": [d.get("thema"), d.get("inhalt")],
+            "risiko": [d.get("text")],
+            "alternative": [d.get("text")],
+            "kosten": [d.get("text")],
+            "frage": [d.get("frage"), d.get("antwort")],
+            "zustimmung": [d.get("ergebnis")],
             "folgetermin": [d.get("wann"), d.get("zweck")],
+            "aufgabe": [d.get("text"), d.get("frist")],
         }[self.art]
         return " ".join(str(t) for t in teile if t)
+
+    @property
+    def aktiv(self) -> bool:
+        return not self.entfernt and (self.eltern is None or self.eltern.aktiv)
 
 
 @dataclass
@@ -54,7 +95,17 @@ class PruefErgebnis:
         return self.rueckfragen[:7]
 
 
+_PROTOKOLL = (
+    ("risiken", "risiko"),
+    ("alternativen", "alternative"),
+    ("kosten", "kosten"),
+    ("fragen", "frage"),
+)
+
+
 def _felder(entwurf: dict[str, Any]) -> list[Feld]:
+    """Alle prüfbaren Felder. Teile des Aufklärungsprotokolls kommen VOR ihrem Thema, damit das Thema
+    ihre gültigen Belege mitbenutzen kann."""
     felder: list[Feld] = []
     if entwurf.get("anlass"):
         felder.append(Feld("anlass", "anlass", entwurf["anlass"]))
@@ -62,12 +113,24 @@ def _felder(entwurf: dict[str, Any]) -> list[Feld]:
         ("anamnese_aenderungen", "anamnese"),
         ("befunde", "befund"),
         ("therapie", "therapie"),
-        ("aufklaerung", "aufklaerung"),
     ):
         for i, d in enumerate(entwurf.get(schluessel) or []):
             felder.append(Feld(f"{schluessel}[{i}]", art, d))
+    for i, d in enumerate(entwurf.get("aufklaerung") or []):
+        thema = Feld(f"aufklaerung[{i}]", "aufklaerung", d)
+        for schluessel, art in _PROTOKOLL:
+            for j, x in enumerate(d.get(schluessel) or []):
+                felder.append(Feld(f"aufklaerung[{i}].{schluessel}[{j}]", art, x, eltern=thema))
+        if d.get("zustimmung"):
+            felder.append(Feld(f"aufklaerung[{i}].zustimmung", "zustimmung", d["zustimmung"], eltern=thema))
+        felder.append(thema)
     if entwurf.get("folgetermin"):
         felder.append(Feld("folgetermin", "folgetermin", entwurf["folgetermin"]))
+    for i, d in enumerate(entwurf.get("aufgaben") or []):
+        felder.append(Feld(f"aufgaben[{i}]", "aufgabe", d))
+    # Kurzfassung zuletzt: V15 vergleicht sie mit dem, was von den anderen Feldern übrig bleibt
+    if entwurf.get("kurzfassung"):
+        felder.append(Feld("kurzfassung", "kurzfassung", entwurf["kurzfassung"]))
     return felder
 
 
@@ -86,6 +149,7 @@ class Pruefer:
         self.ausgeloest: Counter[str] = Counter()
         self.zitate_gesamt = 0
         self.zitate_gueltig = 0
+        self.felder: list[Feld] = []
 
     # --- Hilfen -------------------------------------------------------------------------
     def abschnitt(self, aid: str) -> Abschnitt | None:
@@ -143,6 +207,15 @@ class Pruefer:
             self.zitate_gueltig += 1
             gueltig.append({"abschnitt": a.id, "zitat": b["zitat"]})
             quellen.append(a)
+        if not gueltig and f.art == "aufklaerung":
+            # Thema ohne eigenen gültigen Beleg: trägt, wenn Teile des Protokolls belegt sind
+            for kind in self.felder:
+                if kind.eltern is f and not kind.entfernt:
+                    for b in kind.daten.get("belege") or []:
+                        a = self.abschnitt(b["abschnitt"])
+                        if a is not None and b not in gueltig:
+                            gueltig.append(dict(b))
+                            quellen.append(a)
         f.daten["belege"] = gueltig
 
         # V1 Zitatpflicht
@@ -160,7 +233,7 @@ class Pruefer:
         # V9 verbotene Formulierungen ohne wörtlichen Beleg
         text_klein = f.text().lower()
         zitate_klein = " ".join(b["zitat"].lower() for b in gueltig)
-        for wort in self.e.verbotene_formulierungen:
+        for wort in self.e.verbotene_formulierungen if f.art != "zustimmung" else []:
             if wort in text_klein and wort not in zitate_klein:
                 f.entfernt = True
                 self.frage(
@@ -170,9 +243,13 @@ class Pruefer:
                 )  # fmt: skip
                 return
 
-        # V3 Belegdeckung (bei Aufklärung nur der Inhalt; das Thema ist eine Überschrift)
+        # V3 Belegdeckung (bei Aufklärung nur der Inhalt; das Thema ist eine Überschrift).
+        # Nicht bei Zustimmung (fester Wert, V16) und Kurzfassung (V15 prüft gegen den ganzen Eintrag).
         pruef_text = str(f.daten.get("inhalt", "")) if f.art == "aufklaerung" else f.text()
-        if self.belegdeckung(pruef_text, gueltig, quellen) < self.e.belegdeckung_min:
+        ohne = AUFTRAGSVERBEN if f.art == "aufgabe" else frozenset()
+        if f.art not in ("zustimmung", "kurzfassung") and (
+            self.belegdeckung(pruef_text, gueltig, quellen, ohne) < self.e.belegdeckung_min
+        ):
             self.frage(
                 "V3", "formulierung_pruefen", f"Stimmt die Formulierung „{f.text()}“?", f.pfad, gueltig
             )
@@ -197,6 +274,8 @@ class Pruefer:
                     ["Ärztin/Arzt", "Patient:in", "Assistenz"],
                 )
 
+        self.pruefe_sprecher_und_zahlen(f, gueltig, quellen)
+
         # V10 niedrige ASR-Sicherheit bei Zahn, Material, Präparat
         kritisch = (
             f.daten.get("zahn_fdi")
@@ -208,15 +287,67 @@ class Pruefer:
         ):
             self.frage("V10", "asr_unsicher", "Schlecht verständlich. Bitte nachhören.", f.pfad, gueltig)
 
-    def belegdeckung(self, text: str, belege: list[dict[str, Any]], quellen: list[Abschnitt]) -> float:
-        woerter = [
-            w for w in _WORT.findall(text.lower()) if w not in STOPPWOERTER and (len(w) >= 3 or w.isdigit())
-        ]
-        if not woerter:
-            return 1.0
+    def pruefe_sprecher_und_zahlen(
+        self, f: Feld, gueltig: list[dict[str, Any]], quellen: list[Abschnitt]
+    ) -> None:
+        # V16 Sprecherrollen im Aufklärungsprotokoll und bei Aufgaben
+        if f.art in SPRECHER_PFLICHT:
+            erlaubt, wer = SPRECHER_PFLICHT[f.art]
+            if not any(a.sprecher in erlaubt for a in quellen):
+                self.frage(
+                    "V16", "nur_patient_aussage" if f.art == "aufgabe" else "sprecher_unklar",
+                    f"Laut Transkript nicht von {wer} gesagt: „{f.text()}“. Stimmt das so?",
+                    f.pfad, gueltig,
+                )  # fmt: skip
+        if f.art == "zustimmung":
+            von_patient = [a for a in quellen if a.sprecher == "patient"]
+            if not von_patient or any(
+                a.sprecher_sicherheit < self.e.sprecher_sicherheit_min for a in von_patient
+            ):
+                self.frage(
+                    "V16", "zustimmung_unklar",
+                    f"Hat die Patientin / der Patient selbst so entschieden? Im Entwurf: „{f.text()}“.",
+                    f.pfad, gueltig, ZUSTIMMUNG_KNOEPFE,
+                )  # fmt: skip
+        # V17 jede Zahl steht so im Zitat (Beträge, Fristen, Mengen)
+        if f.art in ZAHL_PFLICHT:
+            im_zitat: set[int] = set()
+            for b in gueltig:
+                im_zitat |= zahlen_in(b["zitat"])
+            for a in quellen:
+                for an in a.annotationen:
+                    if an.typ == "zahn" and len(an.kandidaten) == 1:
+                        im_zitat.add(int(an.kandidaten[0]))
+            fehlen = sorted(zahlen_in(f.text()) - im_zitat)
+            if fehlen:
+                self.frage(
+                    "V17", "zahl_pruefen",
+                    f"{', '.join(str(z) for z in fehlen)} steht so nicht im Zitat: „{f.text()}“. Stimmt die Zahl?",
+                    f.pfad, gueltig,
+                )  # fmt: skip
+
+    def belegdeckung(
+        self,
+        text: str,
+        belege: list[dict[str, Any]],
+        quellen: list[Abschnitt],
+        ohne: frozenset[str] = frozenset(),
+    ) -> float:
         zitate = " ".join(_vergleichstext(b["zitat"]) for b in belege)
         zitate += " " + " ".join(_vergleichstext(a.text_norm) for a in quellen)
         kandidaten = {k for a in quellen for an in a.annotationen for k in an.kandidaten}
+        return self.deckung(text, zitate, kandidaten, ohne)
+
+    def deckung(
+        self, text: str, zitate: str, kandidaten: set[str], ohne: frozenset[str] = frozenset()
+    ) -> float:
+        woerter = [
+            w
+            for w in _WORT.findall(text.lower())
+            if w not in STOPPWOERTER and w not in ohne and (len(w) >= 3 or w.isdigit())
+        ]
+        if not woerter:
+            return 1.0
         gedeckt = 0
         for w in woerter:
             varianten = {w, *SYNONYME.get(w, ())}
@@ -265,6 +396,7 @@ class Pruefer:
 
     # --- Regeln über den ganzen Entwurf ------------------------------------------------
     def pruefe_gesamt(self, entwurf: dict[str, Any], felder: list[Feld]) -> None:
+        self.leite_terminaufgabe_ab(entwurf, felder)
         therapie = [f for f in felder if f.art == "therapie" and not f.entfernt]
         # V7 Widersprüche
         for a in therapie:
@@ -334,7 +466,7 @@ class Pruefer:
         benutzt = {b["abschnitt"] for fe in felder for b in fe.daten.get("belege") or []}
         benutzt |= {n.get("abschnitt") for n in entwurf.get("nicht_zuordenbar") or []}
         vergessen = 0
-        aktiv = [fe for fe in felder if not fe.entfernt]
+        aktiv = [fe for fe in felder if fe.aktiv]
         dokumentierte_zaehne = {str(fe.daten.get("zahn_fdi")) for fe in aktiv if fe.daten.get("zahn_fdi")}
         entwurf_text = " ".join(fe.text().lower() for fe in aktiv)
         for ab in self.abschnitte:
@@ -360,6 +492,68 @@ class Pruefer:
                     [{"abschnitt": ab.id, "zitat": ab.text}],
                 )
 
+    def leite_terminaufgabe_ab(self, entwurf: dict[str, Any], felder: list[Feld]) -> None:
+        """V18: Ein belegter Folgetermin wird zur Aufgabe für die Assistenz, auch wenn das Modell
+        sie vergessen hat. Abgeleitet, nicht erfunden: Text fest, Frist und Belege vom Folgetermin."""
+        ft = next((f for f in felder if f.art == "folgetermin" and f.aktiv), None)
+        if ft is None or any(
+            f.art == "aufgabe" and f.aktiv and f.daten.get("art") == "termin" for f in felder
+        ):
+            return
+        zweck = ft.daten.get("zweck")
+        neu = {
+            "art": "termin",
+            "text": f"Termin vereinbaren: {zweck}" if zweck else "Folgetermin vereinbaren",
+            "frist": ft.daten.get("wann"),
+            "belege": copy.deepcopy(ft.daten.get("belege") or []),
+        }
+        aufgaben = entwurf.setdefault("aufgaben", [])
+        aufgaben.append(neu)
+        felder.append(Feld(f"aufgaben[{len(aufgaben) - 1}]", "aufgabe", neu))
+        self.ausgeloest["V18"] += 1
+
+    def pruefe_kurzfassung(self, felder: list[Feld]) -> None:
+        """V15: Die Kurzfassung ist kurz und enthält nur, was auch sonst im (geprüften) Eintrag steht."""
+        kf = next((f for f in felder if f.art == "kurzfassung" and f.aktiv), None)
+        if kf is None:
+            return
+        text = kf.text()
+        andere = [f for f in felder if f.aktiv and f.art != "kurzfassung"]
+        if not andere:
+            kf.entfernt = True
+            self.frage(
+                "V15", "kurzfassung_pruefen",
+                f"Kurzfassung ohne geprüfte Felder im Eintrag, entfernt: „{text}“.",
+                kf.pfad, kf.daten.get("belege") or [],
+            )  # fmt: skip
+            return
+        saetze = [x for x in _SATZENDE.split(text.strip()) if x.strip()]
+        if len(saetze) > self.e.kurzfassung_max_saetze or len(text) > self.e.kurzfassung_max_zeichen:
+            self.frage(
+                "V15", "kurzfassung_pruefen",
+                f"Die Kurzfassung ist länger als {self.e.kurzfassung_max_saetze} Sätze. So übernehmen?",
+                kf.pfad, kf.daten.get("belege") or [],
+            )  # fmt: skip
+            return
+        vergleich = " ".join(_vergleichstext(f.text()) for f in andere)
+        vergleich += " " + " ".join(
+            _vergleichstext(b["zitat"]) for f in andere for b in f.daten.get("belege") or []
+        )
+        zaehne = {str(f.daten["zahn_fdi"]) for f in andere if f.daten.get("zahn_fdi")}
+        bekannt = zahlen_in(vergleich) | {int(z) for z in zaehne}
+        fehlen = sorted(zahlen_in(text) - bekannt)
+        deckung = self.deckung(text, vergleich, zaehne, KURZFASSUNG_META)
+        if fehlen or deckung < self.e.kurzfassung_deckung_min:
+            grund = (
+                f"{', '.join(str(z) for z in fehlen)} kommt sonst im Eintrag nicht vor"
+                if fehlen
+                else "enthält Aussagen, die sonst im Eintrag nicht stehen"
+            )
+            self.frage(
+                "V15", "kurzfassung_pruefen", f"Kurzfassung {grund}: „{text}“. Stimmt sie?",
+                kf.pfad, kf.daten.get("belege") or [],
+            )  # fmt: skip
+
     def pruefe_leer(self, entwurf: dict[str, Any], felder: list[Feld], extraktion_ok: bool) -> None:
         arzt_s = sum(a.dauer for a in self.abschnitte if a.sprecher == "arzt")
         leer = not [f for f in felder if not f.entfernt]
@@ -373,6 +567,41 @@ class Pruefer:
             )
 
 
+_LISTEN = ("anamnese_aenderungen", "befunde", "therapie", "aufklaerung", "aufgaben")
+_EINZELN = ("kurzfassung", "anlass", "folgetermin")
+
+
+def _entferne(entwurf: dict[str, Any], weg: set[int]) -> None:
+    for schluessel in _LISTEN:
+        entwurf[schluessel] = [d for d in entwurf.get(schluessel) or [] if id(d) not in weg]
+    for a in entwurf["aufklaerung"]:
+        for schluessel, _ in _PROTOKOLL:
+            a[schluessel] = [d for d in a.get(schluessel) or [] if id(d) not in weg]
+        if a.get("zustimmung") is not None and id(a["zustimmung"]) in weg:
+            a["zustimmung"] = None
+    for schluessel in _EINZELN:
+        if entwurf.get(schluessel) is not None and id(entwurf[schluessel]) in weg:
+            entwurf[schluessel] = None
+
+
+def _pfade(entwurf: dict[str, Any]) -> dict[int, str]:
+    """Objekt → Pfad im (bereinigten) Entwurf."""
+    p: dict[int, str] = {}
+    for schluessel in _EINZELN:
+        if entwurf.get(schluessel):
+            p[id(entwurf[schluessel])] = schluessel
+    for schluessel in _LISTEN:
+        for i, d in enumerate(entwurf.get(schluessel) or []):
+            p[id(d)] = f"{schluessel}[{i}]"
+    for i, a in enumerate(entwurf.get("aufklaerung") or []):
+        for schluessel, _ in _PROTOKOLL:
+            for j, d in enumerate(a.get(schluessel) or []):
+                p[id(d)] = f"aufklaerung[{i}].{schluessel}[{j}]"
+        if a.get("zustimmung"):
+            p[id(a["zustimmung"])] = f"aufklaerung[{i}].zustimmung"
+    return p
+
+
 _RANG_TYP = {"extraktion_fehlgeschlagen": -1}
 
 
@@ -381,7 +610,7 @@ def _rang(r: Rueckfrage) -> tuple[int, int]:
         return (_RANG_TYP[r.typ], 0)
     if r.feld.startswith(("therapie", "befunde")) or r.typ in ("zahn_unklar", "flaeche_unklar"):
         bereich = 0
-    elif r.feld.startswith("aufklaerung") or r.typ == "pflichtangabe_fehlt":
+    elif r.feld.startswith("aufklaerung") or r.typ in ("pflichtangabe_fehlt", "zustimmung_unklar"):
         bereich = 1
     else:
         bereich = 2
@@ -394,31 +623,24 @@ def pruefe(
     entwurf = copy.deepcopy(entwurf_roh)
     p = Pruefer(transkript, e)
     felder = _felder(entwurf)
+    p.felder = felder
     for f in felder:
-        p.pruefe_feld(f)
+        if f.art != "kurzfassung":
+            p.pruefe_feld(f)
     p.pruefe_gesamt(entwurf, felder)
-    p.pruefe_leer(entwurf, felder, extraktion_ok)
-    # entfernte Felder herausnehmen
-    entfernt = {id(f.daten) for f in felder if f.entfernt}
-    for schluessel in ("anamnese_aenderungen", "befunde", "therapie", "aufklaerung"):
-        entwurf[schluessel] = [d for d in entwurf.get(schluessel) or [] if id(d) not in entfernt]
-    for schluessel in ("anlass", "folgetermin"):
-        if entwurf.get(schluessel) is not None and id(entwurf[schluessel]) in entfernt:
-            entwurf[schluessel] = None
-    # Pfade in Rückfragen auf die neuen Positionen umschreiben
-    neu: dict[str, str] = {}
-    zaehler: Counter[str] = Counter()
     for f in felder:
-        basis = f.pfad.split("[")[0]
-        if f.entfernt:
-            neu[f.pfad] = f"entfernt:{f.pfad}"
-        elif "[" in f.pfad:
-            neu[f.pfad] = f"{basis}[{zaehler[basis]}]"
-            zaehler[basis] += 1
+        if f.art == "kurzfassung":
+            p.pruefe_feld(f)
+    p.pruefe_kurzfassung(felder)
+    p.pruefe_leer(entwurf, felder, extraktion_ok)
+    _entferne(entwurf, {id(f.daten) for f in felder if not f.aktiv})
+    # Pfade in Rückfragen auf die neuen Positionen umschreiben
+    pfade = _pfade(entwurf)
+    neu = {f.pfad: pfade.get(id(f.daten), f"entfernt:{f.pfad}") for f in felder}
     for r in p.rueckfragen:
         r.feld = neu.get(r.feld, r.feld)
     for f in felder:
-        f.pfad = neu.get(f.pfad, f.pfad)
+        f.pfad = neu[f.pfad]
     rueckfragen = sorted(p.rueckfragen, key=_rang)
     hinweis = ""
     if len(rueckfragen) > e.pruefung.max_sichtbare_rueckfragen:

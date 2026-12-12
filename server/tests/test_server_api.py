@@ -79,7 +79,8 @@ def test_audio_weg_mit_wav(praxis: Praxis) -> None:
         "Ich mache eine Kompositfüllung auf sechsunddreißig mesial-okklusal.",
     ]
     antwort = {
-        "schema_version": "1.0", "anlass": None, "anamnese_aenderungen": [], "aufklaerung": [],
+        "schema_version": "1.1", "kurzfassung": None, "anlass": None, "anamnese_aenderungen": [],
+        "aufklaerung": [], "aufgaben": [],
         "folgetermin": None, "nicht_zuordenbar": [], "befunde": [],
         "therapie": [{"typ": "fuellung", "zahn_fdi": "36", "flaechen": ["M", "O"], "material": "Komposit",
                       "anaesthesie": None, "beschreibung": "Kompositfüllung",

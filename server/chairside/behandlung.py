@@ -17,10 +17,11 @@ from typing import Any
 import numpy as np
 
 from chairside import audit, auth, jobs
+from chairside import aufgaben as aufgaben_
 from chairside.audio import lade_audio
 from chairside.auth import Sitzung
 from chairside.db import Transaktion
-from chairside.extraktion import validiere
+from chairside.extraktion import auf_aktuellen_stand, validiere
 from chairside.fehler import Problem, nicht_gefunden, rolle_fehlt
 from chairside.jsonpatch import wende_an
 from chairside.kartei import kartei_text
@@ -76,7 +77,7 @@ def _entwurf(k: Kern, bid: str) -> tuple[int, dict[str, Any]]:
         raise Problem(410, "inhalte_geloescht", "Die Inhalte dieser Behandlung sind gelöscht") from exc
     if inhalt is None:
         raise Problem(410, "inhalte_geloescht", "Die Inhalte dieser Behandlung sind gelöscht")
-    return int(z["version"]), inhalt
+    return int(z["version"]), auf_aktuellen_stand(inhalt)
 
 
 def _speichere_entwurf(k: Kern, bid: str, version: int, inhalt: dict[str, Any], von: str,
@@ -321,7 +322,7 @@ def verarbeite(k: Kern, bid: str, art: str) -> None:
             k.conn.execute("UPDATE behandlung SET dauer_ms = ? WHERE id = ?", (int(t.dauer_s * 1000), bid))
     llm = k.llm_fabrik()
     d = verarbeite_transkript(t, llm, k.e, k.regel_ordner)
-    modelle.update({"llm": llm.name, "schema": "eintrag-1.0"})
+    modelle.update({"llm": llm.name, "schema": "eintrag-1.1"})
     with Transaktion(k.conn):
         if _b(k, bid)["status"] != "extraktion":  # inzwischen abgebrochen
             return
@@ -499,20 +500,30 @@ def rueckfragen(k: Kern, s: Sitzung, bid: str) -> list[dict[str, Any]]:
     return erg
 
 
-_PFAD = re.compile(r"^(\w+)(?:\[(\d+)\])?$")
+_SEGMENT = re.compile(r"^(\w+)(?:\[(\d+)\])?$")
+ZUSTIMMUNGEN = ("zugestimmt", "abgelehnt", "bedenkzeit")
 
 
-def _feld(inhalt: dict[str, Any], pfad: str) -> tuple[str, int | None, dict[str, Any] | None]:
-    m = _PFAD.match(pfad)
-    if not m:
-        return "", None, None
-    name, idx = m.group(1), m.group(2)
-    if idx is None:
-        wert = inhalt.get(name)
-        return name, None, wert if isinstance(wert, dict) else None
-    liste_ = inhalt.get(name) or []
-    i = int(idx)
-    return name, i, liste_[i] if i < len(liste_) else None
+def _feld(inhalt: dict[str, Any], pfad: str) -> tuple[Any, int | str | None, dict[str, Any] | None]:
+    """Pfad wie `befunde[0]`, `kurzfassung` oder `aufklaerung[0].risiken[1]` →
+    (Behälter, Schlüssel im Behälter, Objekt). Unbekannter Pfad → (None, None, None)."""
+    behaelter: Any = None
+    schluessel: int | str | None = None
+    obj: Any = inhalt
+    for teil in pfad.split("."):
+        m = _SEGMENT.match(teil)
+        if not m or not isinstance(obj, dict):
+            return None, None, None
+        name, idx = m.group(1), m.group(2)
+        if idx is None:
+            behaelter, schluessel, obj = obj, name, obj.get(name)
+        else:
+            liste_ = obj.get(name)
+            i = int(idx)
+            if not isinstance(liste_, list) or i >= len(liste_):
+                return None, None, None
+            behaelter, schluessel, obj = liste_, i, liste_[i]
+    return behaelter, schluessel, obj if isinstance(obj, dict) else None
 
 
 def rueckfrage_beantworten(
@@ -542,7 +553,7 @@ def rueckfrage_beantworten(
             raise Problem(409, "schon_beantwortet", "Diese Rückfrage ist schon beantwortet")
         version, inhalt = _entwurf(k, bid)
         neu = json.loads(json.dumps(inhalt))
-        name, idx, obj = _feld(neu, r["feld_pfad"])
+        behaelter, schluessel, obj = _feld(neu, r["feld_pfad"])
         geaendert = False
         if art in ("vorschlag", "freitext") and r["typ"] == "zahn_unklar" and obj is not None:
             zahn = (wert or "").strip()
@@ -556,12 +567,20 @@ def rueckfrage_beantworten(
                 raise Problem(422, "flaechen_ungueltig", "Flächen als Buchstaben M, O, I, D, B, L angeben")
             obj["flaechen"] = list(dict.fromkeys(fl))
             geaendert = True
+        elif art in ("vorschlag", "freitext") and r["typ"] == "zustimmung_unklar" and obj is not None:
+            ergebnis = (wert or "").strip().lower()
+            if ergebnis not in ZUSTIMMUNGEN:
+                raise Problem(
+                    422, "zustimmung_ungueltig", "Antwort muss zugestimmt, abgelehnt oder bedenkzeit sein"
+                )
+            obj["ergebnis"] = ergebnis
+            geaendert = True
         elif art == "nicht_dokumentieren" and obj is not None:
-            if idx is None:
-                neu[name] = None
+            if isinstance(behaelter, list) and isinstance(schluessel, int):
+                del behaelter[schluessel]
             else:
-                del neu[name][idx]
-                _pfade_nachziehen(k, bid, rid, name, idx, s.benutzer_id)
+                behaelter[schluessel] = None
+            _pfade_nachziehen(k, bid, rid, r["feld_pfad"], isinstance(behaelter, list), s.benutzer_id)
             geaendert = True
         if geaendert:
             fehler = validiere(neu)
@@ -584,25 +603,30 @@ def rueckfrage_beantworten(
     return {"rueckfragen": rueckfragen(k, s, bid), "status": status(k, s, bid)}
 
 
-def _pfade_nachziehen(k: Kern, bid: str, rid: str, name: str, idx: int, akteur: str) -> None:
-    """Nach dem Entfernen von name[idx]: offene Rückfragen auf dasselbe Feld erledigen sich,
-    spätere Indizes rücken nach."""
+def _pfade_nachziehen(k: Kern, bid: str, rid: str, pfad: str, aus_liste: bool, akteur: str) -> None:
+    """Nach dem Entfernen von `pfad`: offene Rückfragen auf dasselbe Feld (oder Teile davon) erledigen
+    sich; war es ein Listeneintrag, rücken spätere Indizes derselben Liste nach."""
+    liste_, _, index = pfad.rpartition("[")
+    idx = int(index.rstrip("]")) if aus_liste else -1
+    nachfolger = re.compile(re.escape(liste_) + r"\[(\d+)\](.*)$") if aus_liste else None
     for r in k.conn.execute(
         "SELECT id, feld_pfad FROM rueckfrage WHERE behandlung_id = ? AND id != ? AND beantwortet_am IS NULL",
         (bid, rid),
     ).fetchall():
-        m = _PFAD.match(r["feld_pfad"])
-        if not m or m.group(1) != name or m.group(2) is None:
-            continue
-        i = int(m.group(2))
-        if i == idx:
+        p = r["feld_pfad"]
+        if p == pfad or p.startswith(pfad + "."):
             k.conn.execute(
                 "UPDATE rueckfrage SET feld_pfad = ?, antwort_art = 'nicht_dokumentieren', beantwortet_am = ?,"
                 " beantwortet_von = ? WHERE id = ?",
-                (f"entfernt:{name}[{i}]", k.uhr.iso(), akteur, r["id"]),
+                (f"entfernt:{p}", k.uhr.iso(), akteur, r["id"]),
             )
-        elif i > idx:
-            k.conn.execute("UPDATE rueckfrage SET feld_pfad = ? WHERE id = ?", (f"{name}[{i - 1}]", r["id"]))
+            continue
+        m = nachfolger.match(p) if nachfolger else None
+        if m and int(m.group(1)) > idx:
+            k.conn.execute(
+                "UPDATE rueckfrage SET feld_pfad = ? WHERE id = ?",
+                (f"{liste_}[{int(m.group(1)) - 1}]{m.group(2)}", r["id"]),
+            )
 
 
 # ── Freigabe (Plan 8.5) ───────────────────────────────────────────────────
@@ -672,8 +696,11 @@ def freigeben(k: Kern, s: Sitzung, bid: str, entwurf_version: int, challenge: st
             (bid,),
         )
         wechsel(k.conn, k.uhr, bid, "freigegeben", s.benutzer_id, geraet_id=s.geraet_id)
+        _, inhalt = _entwurf(k, bid)
+        n_aufgaben = aufgaben_.aus_freigabe(k, b, inhalt)
         audit.schreibe(k.conn, k.uhr, s.benutzer_id, "freigabe", "behandlung", bid,
-                       {"methode": methode, "eintrag_sha256": h, "entwurf_version": version}, geraet_id=s.geraet_id)  # fmt: skip
+                       {"methode": methode, "eintrag_sha256": h, "entwurf_version": version,
+                        "aufgaben": n_aufgaben}, geraet_id=s.geraet_id)  # fmt: skip
         # Übergabe: im Pilot immer per Kopieren (Adapter `zwischenablage`, Plan 7.4)
         wechsel(k.conn, k.uhr, bid, "uebergabe", "system:api")
         k.conn.execute(
@@ -694,7 +721,7 @@ def freigeben(k: Kern, s: Sitzung, bid: str, entwurf_version: int, challenge: st
             ((k.uhr.jetzt() - aus_iso(erster["erzeugt_am"])).total_seconds() if erster else None, geaendert, bid, bid, bid),
         )  # fmt: skip
         k.ereignis(f"benutzer:{s.benutzer_id}", "freigabe_ok", {"behandlung_id": bid})
-    return {"freigabe_id": fid, "eintrag_sha256": h, "status": status(k, s, bid)}
+    return {"freigabe_id": fid, "eintrag_sha256": h, "aufgaben": n_aufgaben, "status": status(k, s, bid)}
 
 
 def kartei(k: Kern, s: Sitzung, bid: str) -> dict[str, Any]:

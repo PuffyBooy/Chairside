@@ -1,5 +1,8 @@
 {
-  "schema_version": "1.0",
+  "schema_version": "1.1",
+  "kurzfassung": {"text": "Füllung 36 MO undicht mit Karies, mit Komposit erneuert. Aufgeklärt: kann einige Tage empfindlich sein; zugestimmt. Kontrolle in 3–4 Wochen.",
+                  "belege": [{"abschnitt": "a-0012", "zitat": "die Kompositfüllung auf sechsunddreißig mesial-okklusal ist fertig"},
+                             {"abschnitt": "a-0014", "zitat": "in drei, vier Wochen zur Kontrolle"}]},
   "anlass": {"text": "Schmerzen unten links seit einer Woche, vor allem bei Kälte",
              "belege": [{"abschnitt": "a-0002", "zitat": "Unten links tut mir seit einer Woche was weh"}]},
   "anamnese_aenderungen": [{"text": "neues Blutdruckmittel seit zwei Monaten (Platzhalter A)",
@@ -21,12 +24,19 @@
      "belege": [{"abschnitt": "a-0009", "zitat": "kann später eine Wurzelbehandlung nötig werden"}]}
   ],
   "aufklaerung": [
-    {"thema": "Füllung", "inhalt": "danach einige Tage empfindlich möglich, bei tiefer Karies später Wurzelbehandlung möglich",
-     "patient_reaktion": "einverstanden",
-     "belege": [{"abschnitt": "a-0009", "zitat": "Es kann danach ein paar Tage empfindlich sein"},
-                {"abschnitt": "a-0010", "zitat": "Ja, passt, machen wir das."}]}
+    {"thema": "Füllung", "inhalt": "neue Kompositfüllung statt der alten Füllung",
+     "risiken": [
+       {"text": "einige Tage empfindlich möglich",
+        "belege": [{"abschnitt": "a-0009", "zitat": "Es kann danach ein paar Tage empfindlich sein"}]},
+       {"text": "später Wurzelbehandlung nötig, wenn Karies sehr tief",
+        "belege": [{"abschnitt": "a-0009", "zitat": "wenn die Karies sehr tief ist, kann später eine Wurzelbehandlung nötig werden"}]}
+     ],
+     "alternativen": [], "kosten": [], "fragen": [],
+     "zustimmung": {"ergebnis": "zugestimmt", "belege": [{"abschnitt": "a-0010", "zitat": "Ja, passt, machen wir das."}]},
+     "belege": [{"abschnitt": "a-0008", "zitat": "die alte Füllung rausmachen und eine neue Kompositfüllung machen"}]}
   ],
   "folgetermin": {"wann": "in 3–4 Wochen", "zweck": "Kontrolle",
                   "belege": [{"abschnitt": "a-0014", "zitat": "in drei, vier Wochen zur Kontrolle"}]},
+  "aufgaben": [],
   "nicht_zuordenbar": []
 }

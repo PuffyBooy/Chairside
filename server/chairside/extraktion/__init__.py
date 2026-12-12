@@ -19,17 +19,48 @@ from chairside.schemas import lade_schema
 log = logging.getLogger(__name__)
 
 
+SCHEMA_VERSION = "1.1"
+
+
 def leerer_entwurf() -> dict[str, Any]:
     return {
-        "schema_version": "1.0",
+        "schema_version": SCHEMA_VERSION,
+        "kurzfassung": None,
         "anlass": None,
         "anamnese_aenderungen": [],
         "befunde": [],
         "therapie": [],
         "aufklaerung": [],
         "folgetermin": None,
+        "aufgaben": [],
         "nicht_zuordenbar": [],
     }
+
+
+def auf_aktuellen_stand(entwurf: dict[str, Any]) -> dict[str, Any]:
+    """Hebt einen gespeicherten Entwurf nach Schema 1.0 auf 1.1 (neue Felder leer).
+
+    Aus 1.0 bekannt ist nur `patient_reaktion` als Freitext. Der wird NICHT zu einer Zustimmung
+    umgedeutet (das wäre geraten), sondern bleibt als Satz im Inhalt stehen.
+    """
+    if entwurf.get("schema_version") != "1.0":
+        return entwurf
+    neu = dict(entwurf)
+    neu["schema_version"] = SCHEMA_VERSION
+    neu.setdefault("kurzfassung", None)
+    neu.setdefault("aufgaben", [])
+    aufklaerung = []
+    for a in neu.get("aufklaerung") or []:
+        a = dict(a)
+        reaktion = a.pop("patient_reaktion", None)
+        if reaktion:
+            a["inhalt"] = f"{a.get('inhalt', '')} (Reaktion: {reaktion})".strip()
+        for schluessel in ("risiken", "alternativen", "kosten", "fragen"):
+            a.setdefault(schluessel, [])
+        a.setdefault("zustimmung", None)
+        aufklaerung.append(a)
+    neu["aufklaerung"] = aufklaerung
+    return neu
 
 
 @dataclass

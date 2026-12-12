@@ -146,6 +146,11 @@ def fuehre_durch(
     sag(f"   freigegeben, Hash {fg['eintrag_sha256'][:16]}…")
     text = mac.get(f"/behandlungen/{bid}/kartei-text")["text"]
     sag("   Kartei-Text zum Kopieren:\n" + "\n".join(f"     | {z}" for z in text.splitlines()))
+    aufgaben = ipad.get("/aufgaben")
+    sag(f"   Aufgaben für die Assistenz (ohne Zitate): {len(aufgaben)}")
+    for x in aufgaben:
+        vorschlag = f", Vorschlag {x['termin_von']} bis {x['termin_bis']}" if x["termin_von"] else ""
+        sag(f"     ☐ {x['art']}: {x['text']}" + (f" ({x['frist']}{vorschlag})" if x["frist"] else ""))
 
     sag("9. Assistenz bestätigt am iPad „in Ordinationssoftware eingefügt“, Audio wird sofort gelöscht")
     st = ipad.post(f"/behandlungen/{bid}/uebergabe/bestaetigen", idempotent=True)
