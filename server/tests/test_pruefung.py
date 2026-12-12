@@ -273,3 +273,69 @@ def test_reihenfolge_zahn_zuerst_und_pfade_neu(einst: Einstellungen) -> None:
     assert erg.rueckfragen[0].regel == "V4"
     assert erg.rueckfragen[0].feld == "befunde[0]"  # nach dem Entfernen von befunde[0] verschoben
     assert any(r.feld == "entfernt:befunde[0]" for r in erg.rueckfragen)
+
+
+# Erster echter Lauf am Mac (12.12.): Füllung am 36, nebenbei der Fünfer
+LAUF = mache_transkript(
+    [
+        ("patient", "Mir tut unten links was weh, wenn ich was Kaltes trinke."),
+        ("arzt", "Da ist der Sechser unten links. Die alte Füllung ist am Rand nicht mehr dicht."),
+        ("arzt", "Beim Fünfer ist eine kleine Verfärbung, aber die ist oberflächlich."),
+        ("arzt", "Wir machen die alte Füllung raus und machen eine neue weiße Kunststofffüllung."),
+        ("arzt", "Die Alternative wäre nur Provisor, aber das würde ich bei dem Befund nicht empfehlen."),
+    ]
+)
+
+
+def test_eindeutiger_zahn_wird_uebernommen_ohne_rueckfrage(einst: Einstellungen) -> None:
+    e = entwurf(befunde=[befund(None, "Alte Füllung am Rand nicht dicht", "a-0002",
+                                "Die alte Füllung ist am Rand nicht mehr dicht")])  # fmt: skip
+    erg = pruefe(LAUF, e, einst)
+    assert erg.entwurf["befunde"][0]["zahn_fdi"] == "36"
+    assert "V4" not in typen(erg)
+
+
+def test_quadrant_aus_dem_zusammenhang_als_vorschlag(einst: Einstellungen) -> None:
+    e = entwurf(befunde=[befund(None, "Kleine oberflächliche Verfärbung", "a-0003",
+                                "Beim Fünfer ist eine kleine Verfärbung")])  # fmt: skip
+    erg = pruefe(LAUF, e, einst)
+    assert erg.entwurf["befunde"][0]["zahn_fdi"] is None  # nicht still übernommen
+    frage = next(r for r in erg.rueckfragen if r.regel == "V4")
+    assert frage.knoepfe == ["35"]
+
+
+def test_therapie_ohne_zahnangabe_bekommt_zahn_von_davor(einst: Einstellungen) -> None:
+    t = {"typ": "fuellung", "zahn_fdi": None, "flaechen": [], "beschreibung": "Neue Kunststofffüllung",
+         "material": "Komposit",
+         "belege": [{"abschnitt": "a-0004", "zitat": "machen eine neue weiße Kunststofffüllung"}]}  # fmt: skip
+    erg = pruefe(LAUF, entwurf(therapie=[t]), einst)
+    frage = next(r for r in erg.rueckfragen if r.regel == "V4")
+    assert frage.knoepfe == ["36"]
+
+
+def test_nicht_zuordenbar_mit_hinweis_als_zitat_ohne_doppel(einst: Einstellungen) -> None:
+    e = entwurf(
+        befunde=[befund(None, "Kleine Verfärbung", "a-0003", "Beim Fünfer ist eine kleine Verfärbung")],
+        nicht_zuordenbar=[
+            {"abschnitt": "a-0003", "zitat": "{zahn: 15|25|35|45}", "grund": "Quadrant nicht gesagt"},
+            {"abschnitt": "a-0002", "zitat": "{zahn: 36}", "grund": "Zahn nur als Hinweis"},
+        ],
+    )
+    erg = pruefe(LAUF, e, einst)
+    v12 = [r for r in erg.rueckfragen if r.regel == "V12"]
+    assert len(v12) == 1  # a-0003 fragt schon V4
+    assert v12[0].zitate[0]["zitat"] == LAUF.abschnitte[1].text
+    assert all("{" not in z["zitat"] for r in erg.rueckfragen for z in r.zitate)
+
+
+def test_v9_wortfamilie_empfehlen(einst: Einstellungen) -> None:
+    e = entwurf(aufklaerung=[{
+        "thema": "Füllung", "inhalt": "Alternativen besprochen",
+        "risiken": [], "kosten": [], "fragen": [], "zustimmung": None,
+        "alternativen": [{"text": "Nur Provisor (nicht empfohlen)",
+                          "belege": [{"abschnitt": "a-0005", "zitat": "Die Alternative wäre nur Provisor, aber das würde ich bei dem Befund nicht empfehlen"}]}],
+        "belege": [],
+    }])  # fmt: skip
+    erg = pruefe(LAUF, e, einst)
+    assert "V9" not in typen(erg)
+    assert erg.entwurf["aufklaerung"][0]["alternativen"]

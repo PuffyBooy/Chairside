@@ -73,6 +73,8 @@ class PruefungEinstellungen:
     asr_unsicher_logprob: float = -0.8
     sprecher_sicherheit_min: float = 0.4
     max_vergessen_rueckfragen: int = 3
+    # Zahn aus dem Gespräch davor als Vorschlag (nie still übernommen), höchstens so viele Sekunden zurück
+    kontext_zahn_s: float = 120.0
     max_sichtbare_rueckfragen: int = 7
     leer_ab_sekunden_arztsprache: float = 120.0
     # V15 Kurzfassung: höchstens so lang, und ihre Wörter stehen zu diesem Anteil auch sonst im Eintrag
