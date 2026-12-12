@@ -79,7 +79,10 @@ def starte(e: Einstellungen, daten: Path, neu: bool, termine: int) -> int:
             break
         time.sleep(0.1)
     if not server.started:
-        print(f"Server startet nicht. Läuft schon einer auf Port {e.server.port}? (Strg+C dort)", file=sys.stderr)
+        print(
+            f"Server startet nicht. Läuft schon einer auf Port {e.server.port}? (Strg+C dort)",
+            file=sys.stderr,
+        )
         return 1
 
     lokal = f"https://localhost:{e.server.port}"
@@ -103,9 +106,12 @@ def starte(e: Einstellungen, daten: Path, neu: bool, termine: int) -> int:
         f"Server:       {adresse} (hier am Mac: {lokal})\n"
         "\n"
         "Mac-App koppeln (nur beim ersten Mal oder nach --neu):\n"
-        + ("  Das Kopplungs-JSON ist in der Zwischenablage. In der App ins Feld „Server-Adresse“ einfügen (⌘V),\n"
-           "  dann „Koppeln“.\n" if kopiert else
-           "  Diese Zeile ins Feld „Server-Adresse“ der App einfügen, dann „Koppeln“:\n")
+        + (
+            "  Das Kopplungs-JSON ist in der Zwischenablage. In der App ins Feld „Server-Adresse“ einfügen (⌘V),\n"
+            "  dann „Koppeln“.\n"
+            if kopiert
+            else "  Diese Zeile ins Feld „Server-Adresse“ der App einfügen, dann „Koppeln“:\n"
+        )
         + f"  {kopplung}\n"
         f"  (gilt {e.server.kopplungscode_min} min; neuer Code: Testmodus neu starten)\n"
         "\n"
