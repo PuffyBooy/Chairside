@@ -437,14 +437,19 @@ class Pruefer:
         kandidaten: list[str],
         vorschlag: str | None,
         zusatz: str = "",
-    ) -> None:
+    ) -> bool:
+        """Zahn aus dem Zusammenhang übernehmen (markiert als angenommen, ohne Rückfrage; die App zeigt
+        ihn farbig mit „Ändern“) oder, wenn es keinen gibt, nachfragen. True = übernommen."""
         if vorschlag:
-            text = f"Welcher Zahn? „{f.text()}“ (Vorschlag {vorschlag} aus dem Gespräch davor)"
-            self.frage("V4", "zahn_unklar", text, f.pfad, belege, [vorschlag])
-        else:
-            self.frage("V4", "zahn_unklar", f"Welcher Zahn? „{f.text()}“{zusatz}", f.pfad, belege, kandidaten)
+            f.daten["zahn_fdi"] = vorschlag
+            f.daten["zahn_angenommen"] = True
+            self.ausgeloest["V4_angenommen"] += 1
+            return True
+        self.frage("V4", "zahn_unklar", f"Welcher Zahn? „{f.text()}“{zusatz}", f.pfad, belege, kandidaten)
+        return False
 
     def pruefe_zahn(self, f: Feld, belege: list[dict[str, Any]], quellen: list[Abschnitt]) -> None:
+        f.daten.pop("zahn_angenommen", None)  # setzt nur die Prüfung, nie das Modell
         zahn = f.daten.get("zahn_fdi")
         angaben = self.zahn_angaben(belege, quellen)
         kandidaten: list[str] = []
@@ -460,23 +465,27 @@ class Pruefer:
         if zahn is None:
             if len(kandidaten) == 1 and all(len(an.kandidaten) == 1 for _, an in angaben):
                 # Wörtlich und eindeutig gesagt ("Sechser unten links" → 36), das Modell hat es nur
-                # nicht übernommen: kein Raten, also ohne Rückfrage eintragen
+                # nicht übernommen: kein Raten, also ohne Rückfrage und ohne Markierung eintragen
                 zahn = f.daten["zahn_fdi"] = kandidaten[0]
                 self.ausgeloest["V4_uebernommen"] += 1
-            else:
-                if braucht_zahn:
-                    self.frage_zahn(f, belege, kandidaten, self.zahn_vorschlag(angaben, quellen))
+            elif not braucht_zahn or not self.frage_zahn(
+                f, belege, kandidaten, self.zahn_vorschlag(angaben, quellen)
+            ):
                 return
-        # V4 Zahn gültig und eindeutig belegt. Ein Kandidat aus einer mehrdeutigen Angabe
-        # ("oben der Sechser" → 16|26) reicht NICHT: das wäre geraten.
-        belegt = any(re.search(rf"(?<!\d){zahn}(?!\d)", b["zitat"]) for b in belege) or zahn in eindeutig
-        if not ist_gueltige_fdi(str(zahn)) or not belegt:
-            f.daten["zahn_fdi"] = None
-            self.frage_zahn(
-                f, belege, kandidaten, self.zahn_vorschlag(angaben, quellen),
-                f" (Vorschlag {zahn} ist nicht eindeutig gesagt worden)",
-            )  # fmt: skip
-            return
+            else:
+                zahn = f.daten["zahn_fdi"]
+        else:
+            # V4 Zahn gültig und eindeutig belegt. Ein Kandidat aus einer mehrdeutigen Angabe
+            # ("oben der Sechser" → 16|26) reicht NICHT: das wäre geraten.
+            belegt = any(re.search(rf"(?<!\d){zahn}(?!\d)", b["zitat"]) for b in belege) or zahn in eindeutig
+            if not ist_gueltige_fdi(str(zahn)) or not belegt:
+                f.daten["zahn_fdi"] = None
+                if not self.frage_zahn(
+                    f, belege, kandidaten, self.zahn_vorschlag(angaben, quellen),
+                    f" (Vorschlag {zahn} ist nicht eindeutig gesagt worden)",
+                ):  # fmt: skip
+                    return
+                zahn = f.daten["zahn_fdi"]
         # V5 Flächen passen zur Zahngruppe
         fl = list(f.daten.get("flaechen") or [])
         if fl and not flaechen_passen(str(zahn), fl):
@@ -552,7 +561,17 @@ class Pruefer:
         # Ein Zitat, das so nicht im Transkript steht (z. B. der Hinweis "{zahn: 36}"), wird durch den
         # Abschnitt ersetzt; ohne gültigen Abschnitt fällt der Punkt weg.
         schon_gefragt = {z["abschnitt"] for r in self.rueckfragen for z in r.zitate}
+        # Abschnitte, deren Zahn schon feststeht (gesagt oder aus dem Zusammenhang angenommen)
+        zahn_geklaert = {
+            b["abschnitt"]
+            for fe in felder
+            if fe.art in ("befund", "therapie") and fe.aktiv and fe.daten.get("zahn_fdi")
+            for b in fe.daten.get("belege") or []
+        }
         for i, n in enumerate(entwurf.get("nicht_zuordenbar") or []):
+            ueber_zahn = "{" in str(n.get("zitat", "")) or bool(
+                re.search(r"zahn|quadrant|fdi", str(n.get("grund", "")), re.IGNORECASE)
+            )
             ort = self.beleg_abschnitt(n)
             if ort is None:
                 ort = self.abschnitt(str(n.get("abschnitt", "")))
@@ -560,6 +579,9 @@ class Pruefer:
                     self.ausgeloest["V12_verworfen"] += 1
                     continue
                 n = {**n, "zitat": ort.text}
+            if ueber_zahn and ort.id in zahn_geklaert:
+                self.ausgeloest["V12_zahn_geklaert"] += 1
+                continue
             if ort.id in schon_gefragt:
                 self.ausgeloest["V12_doppelt"] += 1
                 continue

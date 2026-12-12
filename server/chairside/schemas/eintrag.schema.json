@@ -181,6 +181,10 @@
             "items": {
               "$ref": "#/$defs/beleg"
             }
+          },
+          "zahn_angenommen": {
+            "type": "boolean",
+            "description": "Zahn nicht wörtlich im Satz, aus dem Gespräch davor übernommen (setzt nur die Prüfung)"
           }
         }
       }
@@ -298,6 +302,10 @@
             "items": {
               "$ref": "#/$defs/beleg"
             }
+          },
+          "zahn_angenommen": {
+            "type": "boolean",
+            "description": "Zahn nicht wörtlich im Satz, aus dem Gespräch davor übernommen (setzt nur die Prüfung)"
           }
         }
       }

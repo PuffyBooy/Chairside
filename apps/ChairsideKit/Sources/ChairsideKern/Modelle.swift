@@ -227,6 +227,8 @@ public struct Befund: Codable, Hashable, Sendable {
     public let flaechen: [String]
     public let beschreibung: String
     public let belege: [Beleg]
+    /// Zahn nicht wörtlich im Satz, aus dem Gespräch davor übernommen (setzt die Prüfung am Server)
+    public var zahnAngenommen: Bool? = nil
 }
 
 public struct Anaesthesie: Codable, Hashable, Sendable {
@@ -243,6 +245,8 @@ public struct Therapie: Codable, Hashable, Sendable {
     public let anaesthesie: Anaesthesie?
     public let beschreibung: String
     public let belege: [Beleg]
+    /// wie bei `Befund`
+    public var zahnAngenommen: Bool? = nil
 }
 
 /// Aufklärungsprotokoll (Schema 1.1): was zu einem Thema besprochen wurde, jeweils mit Zitat.

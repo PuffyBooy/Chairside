@@ -141,6 +141,23 @@ public final class EintragModell: Identifiable {
         }
     }
 
+    /// Angenommenen Zahn bestätigen (Markierung weg, Zahn bleibt).
+    public func zahnBestaetigen(_ a: ZahnAnnahme) async {
+        guard let version = entwurf?.version else { return }
+        await aktion { entwurf = try await api.entwurfAendern(id, version: version, patch: a.patchBestaetigen()) }
+    }
+
+    /// Angenommenen Zahn durch einen anderen ersetzen. Die Leistungen rechnet der Server neu.
+    public func zahnAendern(_ a: ZahnAnnahme, neuerZahn: String) async {
+        guard let version = entwurf?.version else { return }
+        let z = neuerZahn.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard ZahnAnnahme.gueltig(z) else {
+            fehler = "Zahn nach FDI angeben, z. B. 36"
+            return
+        }
+        await aktion { entwurf = try await api.entwurfAendern(id, version: version, patch: a.patch(neuerZahn: z)) }
+    }
+
     /// Freigabe mit PIN, sonst mit Touch ID (wenn eingerichtet). Der Server prüft Hash, Version und Signatur.
     public func freigeben(pin: String? = nil) async {
         await aktion {
@@ -193,6 +210,8 @@ public struct AnzeigeZeile: Identifiable, Hashable {
     public let belege: [Beleg]
     /// Pfad zum Bearbeiten, wenn das Feld ein Textfeld ist.
     public let feld: BearbeitbaresFeld?
+    /// Zahn aus dem Zusammenhang angenommen: farbig zeigen, mit „Passt“ und „Ändern“.
+    public var zahnAnnahme: ZahnAnnahme? = nil
 }
 
 public extension Eintrag {
@@ -200,6 +219,8 @@ public extension Eintrag {
     var anzeige: [AnzeigeZeile] {
         let felder = Dictionary(uniqueKeysWithValues: bearbeitbareFelder.map { ($0.pfad, $0) })
         func zahn(_ fdi: String?, _ fl: [String]) -> String { [fdi ?? "Zahn ?", fl.joined()].filter { !$0.isEmpty }.joined(separator: " ") }
+        let annahmen = Dictionary(uniqueKeysWithValues: zahnAnnahmen.map { ($0.pfad, $0) })
+        func annahme(_ pfad: String) -> ZahnAnnahme? { annahmen[pfad] }
         var z: [AnzeigeZeile] = []
         if let k = kurzfassung {
             z.append(.init(id: "/kurzfassung/text", titel: "Kurzfassung", text: k.text, belege: k.belege, feld: felder["/kurzfassung/text"]))
@@ -211,7 +232,8 @@ public extension Eintrag {
         }
         for (i, b) in befunde.enumerated() {
             let p = "/befunde/\(i)/beschreibung"
-            z.append(.init(id: p, titel: "Befund", text: "\(zahn(b.zahnFdi, b.flaechen)) · \(b.beschreibung)", belege: b.belege, feld: felder[p]))
+            z.append(.init(id: p, titel: "Befund", text: "\(zahn(b.zahnFdi, b.flaechen)) · \(b.beschreibung)", belege: b.belege, feld: felder[p],
+                           zahnAnnahme: annahme("/befunde/\(i)")))
         }
         for (i, t) in therapie.enumerated() {
             let p = "/therapie/\(i)/beschreibung"
@@ -220,7 +242,8 @@ public extension Eintrag {
             if let an = t.anaesthesie {
                 teile.append((["Anästhesie"] + [an.art, an.praeparat, an.menge].compactMap { $0 }).joined(separator: " "))
             }
-            z.append(.init(id: p, titel: "Therapie", text: teile.joined(separator: " · "), belege: t.belege, feld: felder[p]))
+            z.append(.init(id: p, titel: "Therapie", text: teile.joined(separator: " · "), belege: t.belege, feld: felder[p],
+                           zahnAnnahme: annahme("/therapie/\(i)")))
         }
         for (i, a) in aufklaerung.enumerated() {
             let p = "/aufklaerung/\(i)/inhalt"
