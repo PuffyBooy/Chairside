@@ -1,7 +1,7 @@
 import Foundation
 
 /// Ein Textfeld des Entwurfs, das die Ärztin / der Arzt direkt ändern kann (`PATCH …/entwurf`, JSON-Patch).
-/// Bewusst nur Text: Zähne und Flächen laufen über Rückfragen, damit die Regeln greifen.
+/// Bewusst nur Text: Zähne und Flächen laufen über Rückfragen (oder `ZahnAnnahme`), damit die Regeln greifen.
 public struct BearbeitbaresFeld: Identifiable, Hashable, Sendable {
     /// JSON-Pointer, z. B. `/befunde/0/beschreibung`
     public let pfad: String
@@ -52,5 +52,51 @@ public extension Eintrag {
             f.append(.init(pfad: "/aufgaben/\(i)/text", titel: "Aufgabe \(Aufgabe.artText(a.art))", text: a.text, belege: a.belege))
         }
         return f
+    }
+}
+
+/// Ein Zahn, den die Prüfung aus dem Gespräch davor übernommen hat, weil er im Satz selbst nicht gesagt
+/// wurde ("Beim Fünfer …" nach "Sechser unten links" → 35). Keine Rückfrage, die Freigabe geht trotzdem;
+/// die App zeigt ihn farbig mit „Passt“ und „Ändern“. Die Leistungen rechnet der Server nach jeder Änderung neu.
+public struct ZahnAnnahme: Identifiable, Hashable, Sendable {
+    /// JSON-Pointer des Befunds bzw. der Therapie, z. B. `/befunde/1`
+    public let pfad: String
+    public let zahn: String
+
+    public init(pfad: String, zahn: String) {
+        self.pfad = pfad
+        self.zahn = zahn
+    }
+
+    public var id: String { pfad }
+
+    /// Markierung entfernen, Zahn bleibt.
+    public func patchBestaetigen() -> [[String: String]] {
+        [["op": "remove", "path": "\(pfad)/zahn_angenommen"]]
+    }
+
+    /// Anderen Zahn setzen, Markierung entfernen.
+    public func patch(neuerZahn: String) -> [[String: String]] {
+        [["op": "replace", "path": "\(pfad)/zahn_fdi", "value": neuerZahn],
+         ["op": "remove", "path": "\(pfad)/zahn_angenommen"]]
+    }
+
+    /// FDI wie am Server: 11–48, Milchzähne 51–85.
+    public static func gueltig(_ zahn: String) -> Bool {
+        zahn.range(of: "^([1-4][1-8]|[5-8][1-5])$", options: .regularExpression) != nil
+    }
+}
+
+public extension Eintrag {
+    /// Alle angenommenen Zähne (für den Hinweis über dem Eintrag).
+    var zahnAnnahmen: [ZahnAnnahme] {
+        var a: [ZahnAnnahme] = []
+        for (i, b) in befunde.enumerated() where b.zahnAngenommen == true {
+            if let z = b.zahnFdi { a.append(.init(pfad: "/befunde/\(i)", zahn: z)) }
+        }
+        for (i, t) in therapie.enumerated() where t.zahnAngenommen == true {
+            if let z = t.zahnFdi { a.append(.init(pfad: "/therapie/\(i)", zahn: z)) }
+        }
+        return a
     }
 }

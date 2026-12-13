@@ -16,6 +16,7 @@ Stand: 6. Dezember 2026. Native SwiftUI-Apps für Mac (Zentrale, Stil „Klar“
   - **iMac im Raum** („Raum-Mac“): Wird der Mac beim Koppeln einem Raum zugeordnet, erscheint oben in der Seitenleiste **Behandlungsraum** mit demselben Ablauf im Stil „Klar“. Freigabe mit Touch ID oder PIN.
   - **Aufnahme**: Mikrofon wird auf 16 kHz, Stereo, 16 Bit gebracht und jede Sekunde als Block an `/ws/aufnahme` geschickt. Ein Block bleibt in der App, bis der Server ihn bestätigt. Fällt das WLAN aus, nimmt die App weiter auf und schickt alles nach. Pause hält das Mikrofon an. „Verwerfen“ (nur die behandelnde Ärztin / der Arzt) löscht die Aufnahme am Server.
   - **Nach der Aufnahme**: Jede Ärztin / jeder Arzt stellt einmal ein (Einstellungen), was nach dem Stopp passiert: **gleich am Raumgerät prüfen und freigeben** oder **speichern, später am Mac**. Gilt auf allen Geräten. Ein erledigter Termin lässt sich im Tagesplan jederzeit wieder öffnen.
+- **Zahn angenommen** (12.12.): Sagt die Ärztin im Satz nur „beim Fünfer“, kurz davor aber „Sechser unten links“, übernimmt die Prüfung 35 aus dem Gespräch davor, ohne Rückfrage. Das Feld zeigt dann einen blauen Hinweis „Zahn 35 angenommen“ mit **Passt** und **Ändern**. Die Freigabe geht auch ohne Klick (mit der Freigabe gilt der Zahn als bestätigt). Ohne passenden Zahn davor bleibt es eine Rückfrage. Einstellung `[pruefung] kontext_zahn_s` (120 s).
 - **Text bearbeiten**: Kurzfassung, Anlass, Anamnese, Befund, Therapie, Aufklärung (auch einzelne Risiken, Kosten, Antworten), Folgetermin und Aufgaben lassen sich direkt ändern (`PATCH …/entwurf`). Zahn und Flächen laufen weiter über Rückfragen, damit die Leistungsregeln greifen.
 - **Einstellungen (Mac)**: Praxisname, Ort, Akzentfarbe mit Prüfung, Gerätedaten, Touch ID entfernen, Gerät entkoppeln.
 - **Mehr aus jeder Aufnahme (Schema 1.1)**:
@@ -43,6 +44,23 @@ bash apps/oeffnen.sh
 ```
 
 `oeffnen.sh` installiert beim ersten Mal [XcodeGen](https://github.com/yonaskolb/XcodeGen) über Homebrew, erzeugt `apps/Chairside.xcodeproj` aus `apps/project.yml` und öffnet Xcode. Das Projekt selbst liegt nicht im Repo; nach einem `git pull` einfach wieder `bash apps/oeffnen.sh`.
+
+## Schnellstart: Testmodus (ein Befehl)
+
+Zum Ausprobieren am eigenen Mac reicht ein Terminal:
+
+```bash
+cd ~/Entwicklung/Chairside/server
+uv run chairside server testmodus
+```
+
+Das macht alles auf einmal: eigener Datenordner `../daten/testmodus` (getrennt vom echten Server), Zertifikat, Server starten, Testdaten (Ärztin `DR-A`, Assistenz `AS-B`, Raum 1, Platzhalter-Patient:in mit Einwilligung), **4 freie Termine ab jetzt** in Raum 1 und ein Kopplungscode für die Mac-App als Raum-Mac. Das Kopplungs-JSON liegt danach in der Zwischenablage: in der App ins Feld „Server-Adresse“ einfügen (⌘V), „Koppeln“. Die PINs stehen in der Ausgabe. Strg+C beendet den Server.
+
+- Jeder Neustart legt weitere freie Termine an. Gekoppelt bleibt die App.
+- `--neu` löscht den Testmodus-Ordner und fängt von vorne an (dann in der App „Gerät entkoppeln“ und neu koppeln).
+- War die App vorher mit einem anderen Datenordner gekoppelt: in den Einstellungen „Gerät entkoppeln“.
+
+Die einzelnen Schritte unten braucht man nur noch für den echten Server.
 
 ## Server für die Apps vorbereiten
 
@@ -94,7 +112,12 @@ Signierung: Ohne Apple-Entwicklerkonto signiert Xcode „lokal“. Das reicht am
 
 ## Aufnahme ausprobieren
 
-1. Termin anlegen, der jetzt läuft (die Vorführung legt welche an; Einwilligung muss vorhanden sein).
+1. Termin anlegen, der jetzt läuft. Die Vorführung mit `--offen-lassen` verbraucht ihren Termin selbst; für eine eigene Aufnahme gibt es einen frischen Termin (ab jetzt, 30 min, Raum 1, mit Einwilligung):
+
+   ```bash
+   uv run chairside server kopplungscode --kuerzel ADMIN
+   uv run chairside server vorfuehrung --url https://localhost:8443 --code <CODE> --kuerzel ADMIN --nur-termin
+   ```
 2. Am iPad (oder Raum-Mac) den Termin antippen, **Aufnahme starten**. Beim ersten Mal fragt das System nach dem Mikrofon.
 3. DJI Mic 2: Empfänger per USB-C ans iPad / an den Mac, beide Sender einschalten, Empfänger auf **Stereo** stellen (Sender 1 = links = Ärzt:in, Sender 2 = rechts = Patient:in). Die Pegel zeigen, ob beide ankommen. Steht „Beide Kanäle gleich“, liefert der Empfänger Mono oder ein Sender fehlt.
 4. Am Mac muss der Empfänger unter *Systemeinstellungen → Ton → Eingabe* gewählt sein.

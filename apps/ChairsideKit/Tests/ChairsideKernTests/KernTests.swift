@@ -86,6 +86,22 @@ final class ModelleTests: XCTestCase {
         XCTAssertNil(e.inhalt.folgetermin)
     }
 
+    func testZahnAngenommen() throws {
+        let json = Beispiel.entwurf.replacingOccurrences(
+            of: #""beschreibung": "Füllung undicht", "belege": []}]"#,
+            with: #""beschreibung": "Füllung undicht", "belege": []}, {"zahn_fdi": "35", "flaechen": [], "beschreibung": "Verfärbung", "belege": [], "zahn_angenommen": true}]"#)
+        let e = try JSONCoding.decoder.decode(Entwurf.self, from: Data(json.utf8))
+        XCTAssertNil(e.inhalt.befunde[0].zahnAngenommen)
+        XCTAssertEqual(e.inhalt.zahnAnnahmen, [ZahnAnnahme(pfad: "/befunde/1", zahn: "35")])
+        let a = e.inhalt.zahnAnnahmen[0]
+        XCTAssertEqual(a.patchBestaetigen(), [["op": "remove", "path": "/befunde/1/zahn_angenommen"]])
+        XCTAssertEqual(a.patch(neuerZahn: "34"), [["op": "replace", "path": "/befunde/1/zahn_fdi", "value": "34"],
+                                                   ["op": "remove", "path": "/befunde/1/zahn_angenommen"]])
+        XCTAssertTrue(ZahnAnnahme.gueltig("85"))
+        XCTAssertFalse(ZahnAnnahme.gueltig("19"))
+        XCTAssertFalse(ZahnAnnahme.gueltig("3"))
+    }
+
     func testEntwurf10HatLeereNeueFelder() throws {
         let e = try JSONCoding.decoder.decode(Entwurf.self, from: Data(Beispiel.entwurf.utf8))
         XCTAssertNil(e.inhalt.kurzfassung)

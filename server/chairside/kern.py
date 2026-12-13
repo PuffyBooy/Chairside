@@ -34,7 +34,10 @@ class Kern:
     llm_fabrik: Callable[[], Sprachmodell]
     asr_fabrik: Callable[[], Spracherkennung]
     regel_ordner: Path | None = None
-    sperre: threading.RLock = field(default_factory=threading.RLock)
+    # Bewusst Lock statt RLock: FastAPI nimmt die Sperre in der Abhängigkeit `kern` in einem Thread und gibt sie
+    # nach der Antwort oft in einem anderen frei. Ein RLock wirft dann RuntimeError und bleibt für immer belegt.
+    # Nicht verschachteln (nicht wiedereintrittsfähig).
+    sperre: threading.Lock = field(default_factory=threading.Lock)
     _regeln: list[Regel] | None = None
 
     @staticmethod

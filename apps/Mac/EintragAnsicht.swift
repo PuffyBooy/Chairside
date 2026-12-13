@@ -144,6 +144,9 @@ struct EintragAnsicht: View {
                                             .disabled(eintrag.aktionLaeuft)
                                     }
                                 }
+                                if let a = z.zahnAnnahme {
+                                    ZahnAnnahmeHinweis(annahme: a, eintrag: eintrag)
+                                }
                                 ForEach(Array(z.belege.enumerated()), id: \.offset) { _, beleg in
                                     zitatZeile(beleg.zitat, zeit: nil, abschnitt: beleg.abschnitt)
                                 }
