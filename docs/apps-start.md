@@ -125,6 +125,19 @@ Signierung: Ohne Apple-Entwicklerkonto signiert Xcode „lokal“. Das reicht am
 
 Nur Rollenspiele aufnehmen, keine echten Patient:innen.
 
+## Alles wieder entfernen
+
+```bash
+bash ~/Entwicklung/Chairside/scripts/uninstall-mac.sh --trocken   # nur anzeigen
+bash ~/Entwicklung/Chairside/scripts/uninstall-mac.sh
+```
+
+Das Gegenstück zu `setup-mac.sh`. Es sucht, was da ist, fragt für jeden Punkt einzeln, zeigt die Liste und löscht erst nach der Eingabe `ja`.
+
+- **Vorschlag „ja“** für alles, was nur Chairside gehört: das Repo samt `daten/` (Server-Datenbank, Hauptschlüssel, Zertifikate, Aufnahmen) und `ausgabe/`, die Whisper-Modelle, die Qwen-Modelle in Ollama, die App-Daten (Geräteschlüssel im Schlüsselbund, Einstellungen der Mac-App, Xcode-Zwischenstände, iPad-App im Simulator). Vor dem Repo warnt es, wenn es Änderungen gibt, die nicht committet oder nicht gepusht sind. Gelöscht wird endgültig, nicht in den Papierkorb.
+- **Vorschlag „nein“** für Werkzeuge, die es auch ohne Chairside geben kann: Ollama (ganz, mit allen Modellen), uv, git aus Homebrew, Audacity, XcodeGen, pre-commit-Cache, Homebrew selbst. Ausnahme: Das Setup merkt sich ab jetzt in `~/Library/Application Support/Chairside/setup-protokoll.txt`, was es selbst neu installiert hat; das schlägt das Skript dann mit „ja“ vor. Wer das Setup vor diesem Stand laufen ließ, hat kein Protokoll und bekommt überall „nein“ vorgeschlagen.
+- **Nie angefasst**: Xcode und die Command Line Tools. Das Skript sagt am Ende, wie man sie entfernt.
+
 ## Was ungeprüft ist
 
 Ich habe keinen Mac und kein Xcode. Deshalb ehrlich:
@@ -135,4 +148,5 @@ Ich habe keinen Mac und kein Xcode. Deshalb ehrlich:
 - **Touch ID an geteilten Macs**: Touch ID kennt alle Finger, die im macOS-Benutzerkonto hinterlegt sind. Teilen sich mehrere Personen ein macOS-Konto, kann jeder dieser Finger einen Touch-ID-Schlüssel in Chairside freigeben. Im Betrieb also: ein macOS-Konto pro Ärzt:in am Raum-Mac, oder Freigabe nur mit PIN. Das muss im Pilot entschieden werden.
 - **Aufnahme**: Nie mit echtem Mikrofon gelaufen. Ungeprüft sind vor allem: ob der DJI-Empfänger am iPad wirklich als Stereo-Eingang mit 2 Kanälen kommt (wenn nicht: beide Kanäle gleich, Hinweis erscheint), Umwandlung auf 16 kHz, Ab- und Anstecken des Empfängers während der Aufnahme, Anruf oder Sperrbildschirm am iPad, WLAN-Abbruch mit Wiederverbinden. Das Blockformat selbst ist gegen dieselben Prüfwerte getestet wie am Server.
 - **Sitzung während der Aufnahme**: Die Aufnahme läuft mit eigenem Token und braucht keine Anmeldung. Ist die PIN-Sitzung nach dem Stopp abgelaufen, kommt die Anmeldung; danach den Termin unter „Erledigt“ öffnen.
+- **uninstall-mac.sh**: Nur mit shellcheck geprüft, nie auf einem Mac gelaufen. Zuerst mit `--trocken` starten.
 - **Aussehen**: nach den Mockups gebaut, aber nicht mit Screenshots verglichen. Abstände und Größen werden nach dem ersten Start sicher nachgezogen.
