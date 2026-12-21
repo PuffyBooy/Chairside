@@ -48,6 +48,9 @@ struct IPadAnmeldung: View {
             } else {
                 Text("Bitte Person antippen").font(.title3).foregroundStyle(.secondary)
                 FehlerText(modell.fehler)
+                if modell.zertifikatFalsch {
+                    NeuKoppelnHinweis(zustand: modell.zustand).frame(maxWidth: 520)
+                }
             }
             Spacer(minLength: 0)
         }

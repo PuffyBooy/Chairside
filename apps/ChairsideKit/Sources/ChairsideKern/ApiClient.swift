@@ -35,6 +35,7 @@ public struct ApiFehler: LocalizedError, Equatable, Sendable {
     static func verbindung(_ fehler: Error) -> ApiFehler {
         let ns = fehler as NSError
         let text: String
+        var code = "verbindung"
         switch ns.code {
         case NSURLErrorCannotConnectToHost, NSURLErrorCannotFindHost, NSURLErrorTimedOut:
             text = "Server nicht erreichbar. Läuft er, und ist das Gerät im Praxis-WLAN?"
@@ -42,10 +43,11 @@ public struct ApiFehler: LocalizedError, Equatable, Sendable {
             text = "Keine Netzwerkverbindung."
         case NSURLErrorCancelled, NSURLErrorServerCertificateUntrusted, NSURLErrorSecureConnectionFailed:
             text = "Sichere Verbindung abgelehnt: Das Zertifikat passt nicht zum gekoppelten Server."
+            code = "zertifikat"
         default:
             text = ns.localizedDescription
         }
-        return ApiFehler(status: 0, code: "verbindung", titel: text)
+        return ApiFehler(status: 0, code: code, titel: text)
     }
 }
 
