@@ -56,6 +56,29 @@ def test_vorfuehrung_offen_lassen(praxis: Praxis) -> None:
     assert zeile["status"] == ergebnis["status"]
 
 
+def test_vorfuehrung_nur_termin(praxis: Praxis) -> None:
+    """Für die eigene Aufnahme in der App: Termin ab jetzt, noch ohne Behandlung."""
+    code = praxis.admin.post("/geraete/kopplungscode", {"typ": "mac", "name": "Mac 2"})["code"]
+    ergebnis = fuehre_durch(praxis.c, code, "ADMIN", "907153", sag=lambda _: None,
+                            uhr=praxis.uhr, nur_termin=True, termine=3)  # fmt: skip
+    assert len(ergebnis["termin_ids"]) == 3
+    for tid in ergebnis["termin_ids"]:
+        zeile = praxis.k.conn.execute("SELECT id FROM behandlung WHERE termin_id = ?", (tid,))
+        assert zeile.fetchone() is None
+
+
+def test_testmodus_kopplungs_json(tmp_path: Path) -> None:
+    """Das JSON muss so aussehen wie der QR-Inhalt, den die App liest (KopplungsDaten)."""
+    from chairside.config import Einstellungen
+    from chairside.testmodus import datenordner, kopplungs_json
+
+    d = json.loads(kopplungs_json("https://localhost:8443", "ABCDEFGHJK", "ab" * 32))
+    assert d == {"server": "https://localhost:8443", "code": "ABCDEFGHJK", "ca_sha256": "ab" * 32}
+    e = Einstellungen()
+    assert datenordner(e, None).name == "testmodus"
+    assert datenordner(e, str(tmp_path)) == tmp_path.resolve()
+
+
 def test_kopplungscode_fuer_ipad(praxis: Praxis) -> None:
     from chairside.server import notfall_kopplungscode
 
@@ -527,7 +550,7 @@ def test_ereignisse_websocket(praxis: Praxis) -> None:
 def test_system_status_und_openapi(praxis: Praxis) -> None:
     st = praxis.admin.get("/system/status")
     assert st["tote_jobs"] == 0 and "platte_frei_prozent" in st
-    assert set(praxis.ipad.get("/system/status")) == {"version", "zeit"}
+    assert set(praxis.ipad.get("/system/status")) == {"version", "zeit", "testmodus"}
     schema = praxis.c.get("/openapi.json").json()
     assert "/api/v1/behandlungen/{bid}/freigabe" in schema["paths"]
 
@@ -559,3 +582,16 @@ def test_einstellung_nach_aufnahme(praxis: Praxis) -> None:
     with pytest.raises(ApiFehler) as e:
         praxis.mac.anfrage("PUT", "/ich/einstellungen", json={"nach_aufnahme": "irgendwann"})
     assert e.value.code == "einstellung_ungueltig"
+
+
+def test_sperre_bei_parallelen_anfragen(praxis: Praxis) -> None:
+    """FastAPI gibt die Sperre der Abhängigkeit `kern` oft in einem anderen Thread frei als dem, der sie nahm.
+    Mit RLock hing danach der ganze Server (erster Lauf am Mac, 12.12.)."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    with ThreadPoolExecutor(16) as ex:
+        laeufe = [ex.submit(praxis.mac.get, "/raeume") for _ in range(300)]
+        for lauf in laeufe:
+            lauf.result(timeout=30)
+    assert praxis.k.sperre.acquire(timeout=5)
+    praxis.k.sperre.release()

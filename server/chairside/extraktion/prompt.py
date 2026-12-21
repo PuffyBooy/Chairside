@@ -20,8 +20,10 @@ Verbote:
 
 Zahnnummern nach FDI: zweistellig, erste Ziffer Quadrant aus Sicht der Patientin/des Patienten
 (1 oben rechts, 2 oben links, 3 unten links, 4 unten rechts; Milchzähne 5–8), zweite Ziffer Position
-1–8 von der Mitte aus. "Sechser unten links" = 36. Wenn im Transkript {zahn: 16|26|36|46} steht, ist der
-Quadrant NICHT gesagt worden: dann zahn_fdi = null und einen Eintrag in "nicht_zuordenbar".
+1–8 von der Mitte aus. "Sechser unten links" = 36. Am Zeilenende steht in {…} ein Hinweis, welche Zähne
+in der Zeile erkannt wurden. Steht dort genau eine Nummer ({zahn: 36}), wurde sie gesagt: zahn_fdi = "36".
+Stehen mehrere ({zahn: 16|26|36|46}), ist der Quadrant in diesem Satz NICHT gesagt worden: dann
+zahn_fdi = null, das Programm fragt selbst nach. Der Hinweis in {…} ist nie ein Zitat.
 Flächen als Kürzel: M mesial, D distal, O okklusal (Seitenzähne), I inzisal (Frontzähne),
 B bukkal/vestibulär, L lingual/palatinal.
 

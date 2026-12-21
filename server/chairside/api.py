@@ -32,7 +32,7 @@ from fastapi import (
 from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, Field
 
-from chairside import __version__, audit, aufgaben, auth, behandlung, live, stammdaten
+from chairside import __version__, audit, aufgaben, auth, behandlung, leistungsliste, lernen, live, stammdaten
 from chairside.auth import Sitzung
 from chairside.db import Transaktion
 from chairside.fehler import Problem, nicht_gefunden, rolle_fehlt
@@ -134,6 +134,25 @@ class BehandlungAnfrage(BaseModel):
     raum_id: str | None = None
 
 
+class BeispielAnfrage(BaseModel):
+    termin_id: str
+    beispiel: str = Field(default="rollenspiel-01", pattern=r"^rollenspiel-\d{2}$")
+
+
+class BausteinAnfrage(BaseModel):
+    typ: str = "vokabular"
+    wort: str
+
+
+class EntscheidungAnfrage(BaseModel):
+    aktion: str = Field(description="uebernehmen | ablehnen | entfernen")
+
+
+class GoldenAnfrage(BaseModel):
+    szenario: int | None = Field(default=None, ge=1, le=99)
+    notizen: str = Field(default="", max_length=500)
+
+
 class GrundAnfrage(BaseModel):
     grund: str
 
@@ -165,7 +184,10 @@ class FreigabeAnfrage(BaseModel):
 
 
 # ── App ──────────────────────────────────────────────────────────────────
-def erzeuge_app(k: Kern, ca_fingerabdruck: str | None = None, server_adresse: str | None = None) -> FastAPI:
+def erzeuge_app(
+    k: Kern, ca_fingerabdruck: str | None = None, server_adresse: str | None = None, testmodus: bool = False
+) -> FastAPI:
+    """`testmodus` schaltet `POST /test/beispielgespraech` frei (nur `chairside server testmodus`)."""
     app = FastAPI(
         title="Chairside API",
         version=__version__,
@@ -434,7 +456,7 @@ def erzeuge_app(k: Kern, ca_fingerabdruck: str | None = None, server_adresse: st
         from chairside.asr_live import rueckstau_s
         from chairside.tls import zertifikat_ablauf
 
-        kurz = {"version": __version__, "zeit": kk.uhr.iso()}
+        kurz = {"version": __version__, "zeit": kk.uhr.iso(), "testmodus": testmodus}
         if not s.hat("admin"):
             return kurz  # Kurzfassung für alle (Plan 5.2)
         platte = shutil.disk_usage(kk.daten)
@@ -516,6 +538,26 @@ def erzeuge_app(k: Kern, ca_fingerabdruck: str | None = None, server_adresse: st
     def aufgabe_erledigt(aid: str, a: AufgabeAnfrage, kk: K, s: S) -> dict[str, Any]:
         return aufgaben.setzen(kk, s, aid, a.erledigt)
 
+    # ── Leistungen freigegebener Einträge (nur Liste, Abrechnung macht die Ordinationssoftware) ──
+    @app.get(PREFIX + "/leistungen", tags=["Zentrale"])
+    def leistungen_liste(kk: K, s: S, von: date, bis: date) -> list[dict[str, Any]]:
+        return leistungsliste.liste(kk, s, von, bis)
+
+    # ── Lernen nur mit Zustimmung (Plan 7.5) ─────────────────────────────
+    @app.get(PREFIX + "/lernbausteine", tags=["Lernen"])
+    def lernbausteine(kk: K, s: S, status: str | None = None) -> list[dict[str, Any]]:
+        """Bausteine (neueste Version). Rechnet vorher neue Vorschläge aus den Korrekturen."""
+        return lernen.liste(kk, s, status)
+
+    @app.post(PREFIX + "/lernbausteine", tags=["Lernen"])
+    def baustein_anlegen(a: BausteinAnfrage, kk: K, s: S) -> dict[str, Any]:
+        """Wort direkt eintragen (Ärzt:in). Wirkt sofort, das Eintragen gilt als Zustimmung."""
+        return lernen.anlegen(kk, s, a.typ, a.wort)
+
+    @app.post(PREFIX + "/lernbausteine/{lid}/entscheiden", tags=["Lernen"])
+    def baustein_entscheiden(lid: str, a: EntscheidungAnfrage, kk: K, s: S) -> dict[str, Any]:
+        return lernen.entscheiden(kk, s, lid, a.aktion)
+
     # ── Behandlung ───────────────────────────────────────────────────────
     @app.post(PREFIX + "/behandlungen", tags=["Behandlung"])
     def behandlung_anlegen(a: BehandlungAnfrage, kk: K, s: S) -> dict[str, Any]:
@@ -524,8 +566,33 @@ def erzeuge_app(k: Kern, ca_fingerabdruck: str | None = None, server_adresse: st
 
     @app.get(PREFIX + "/behandlungen", tags=["Behandlung"])
     def behandlungen(kk: K, s: S, status: str | None = None, datum: str | None = None,
-                     behandler: str | None = None) -> list[dict[str, Any]]:  # fmt: skip
-        return behandlung.liste(kk, s, status, datum, behandler)
+                     behandler: str | None = None, patient: str | None = None) -> list[dict[str, Any]]:  # fmt: skip
+        """`patient` filtert auf eine Person (Akte in der Zentrale)."""
+        return behandlung.liste(kk, s, status, datum, behandler, patient)
+
+    @app.post(PREFIX + "/test/behandlungen/{bid}/golden", tags=["Testmodus"])
+    def golden(bid: str, a: GoldenAnfrage, kk: K, s: S) -> dict[str, Any]:
+        """Nur im Testmodus: aufgenommenes Rollenspiel samt freigegebenem Eintrag als Golden-Set-Ordner unter
+        `daten/golden-v1/` ablegen (eval/README.md). Nur die behandelnde Ärztin, vor „Eingefügt“."""
+        if not testmodus:
+            raise nicht_gefunden("Testmodus")
+        from chairside.golden_export import exportieren
+
+        return exportieren(kk, s, bid, a.szenario, a.notizen)
+
+    @app.post(PREFIX + "/test/beispielgespraech", tags=["Testmodus"])
+    def beispielgespraech(a: BeispielAnfrage, kk: K, s: S) -> dict[str, Any]:
+        """Nur im Testmodus: Behandlung zum Termin anlegen und ein Beispiel-Transkript (Rollenspiel, nur
+        Platzhalter) statt einer Aufnahme einspielen. Danach läuft derselbe Weg wie nach einer echten Aufnahme."""
+        if not testmodus:
+            raise nicht_gefunden("Testmodus")
+        from chairside.vorfuehrung import BEISPIELE
+
+        datei = BEISPIELE / f"{a.beispiel}.transkript.json"
+        if not datei.is_file():
+            raise nicht_gefunden("Beispiel")
+        b = behandlung.anlegen(kk, s, termin_id=a.termin_id, patient_id=None, behandler_id=None, raum_id=None)
+        return behandlung.aufnahme_hochladen(kk, s, b["id"], "transkript", datei.read_bytes())
 
     @app.get(PREFIX + "/behandlungen/{bid}", tags=["Behandlung"])
     def behandlung_status(bid: str, kk: K, s: S) -> dict[str, Any]:
@@ -728,22 +795,34 @@ def erzeuge_app(k: Kern, ca_fingerabdruck: str | None = None, server_adresse: st
         token = (ws.headers.get("authorization") or "").removeprefix("Bearer ") or ws.query_params.get(
             "token", ""
         )
-        try:
+
+        def anmelden() -> tuple[Sitzung, int]:
             with k.sperre:
                 s = auth.sitzung_aus_token(k.conn, k.uhr, k.e.server, token)
-                letzte = k.conn.execute("SELECT COALESCE(MAX(id), 0) FROM ereignis").fetchone()[0]
+                return s, k.conn.execute("SELECT COALESCE(MAX(id), 0) FROM ereignis").fetchone()[0]
+
+        try:
+            s, letzte = await asyncio.to_thread(anmelden)
         except Problem:
             await ws.close(code=4401)
             return
-        ziele = [f"benutzer:{s.benutzer_id}"] + ([f"raum:{s.raum_id}"] if s.raum_id else ["zentrale"])
+        # Macs (auch der Raum-Mac) zeigen Zentrale-Bereiche und hören deshalb immer „zentrale“ mit
+        ziele = [f"benutzer:{s.benutzer_id}"] + ([f"raum:{s.raum_id}"] if s.raum_id else [])
+        if s.geraet_typ != "ipad":
+            ziele.append("zentrale")
+
+        def neue_ereignisse(ab: int) -> list[Any]:
+            # Im Thread, nie in der Ereignisschleife: Sonst blockiert sie, während eine Anfrage die Sperre hält
+            with k.sperre:
+                return k.conn.execute(
+                    f"SELECT * FROM ereignis WHERE id > ? AND ziel IN ({','.join('?' * len(ziele))}) ORDER BY id",
+                    (ab, *ziele),
+                ).fetchall()
+
         await ws.accept()
         try:
             while True:
-                with k.sperre:
-                    neu = k.conn.execute(
-                        f"SELECT * FROM ereignis WHERE id > ? AND ziel IN ({','.join('?' * len(ziele))}) ORDER BY id",
-                        (letzte, *ziele),
-                    ).fetchall()
+                neu = await asyncio.to_thread(neue_ereignisse, letzte)
                 for e in neu:
                     await ws.send_json({"id": e["id"], "typ": e["typ"], **json.loads(e["nutzlast"])})
                     letzte = e["id"]

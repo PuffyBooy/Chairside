@@ -115,6 +115,9 @@ struct IPadEintragAnsicht: View {
                         .frame(minHeight: 44)
                 }
             }
+            if let a = z.zahnAnnahme {
+                ZahnAnnahmeHinweis(annahme: a, eintrag: eintrag, gross: true)
+            }
             ForEach(Array(z.belege.enumerated()), id: \.offset) { _, b in
                 HStack(spacing: 10) {
                     Text("„\(b.zitat)“").italic().foregroundStyle(.secondary)

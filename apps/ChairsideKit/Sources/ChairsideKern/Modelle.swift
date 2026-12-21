@@ -64,6 +64,10 @@ public struct Ich: Codable, Equatable, Sendable {
     public var istAssistenz: Bool { rollen.contains("assistenz") }
     /// Aufgaben aus freigegebenen Einträgen sehen und abhaken (Ärzt:innen, Assistenz, Verwaltung).
     public var siehtAufgaben: Bool { rollen.contains { ["arzt", "assistenz", "verwaltung"].contains($0) } }
+    /// Kalender und Patient:innen (anlegen, Einwilligung, Termine): dieselben Rollen wie bei den Aufgaben.
+    public var siehtPatienten: Bool { siehtAufgaben }
+    /// Behandlungen anlegen (Aufnahme, Beispielgespräch im Testmodus)
+    public var darfBehandeln: Bool { istArzt || istAssistenz }
     public var istAdmin: Bool { rollen.contains("admin") }
 
     /// Rollenbezeichnung für die Seitenleiste.
@@ -126,6 +130,88 @@ public struct Benutzer: Codable, Identifiable, Hashable, Sendable {
     public let anzeigename: String
     public let rollen: [String]
     public let aktiv: Bool
+    /// Nach zu vielen falschen PINs gesperrt (nur in `GET /benutzer`)
+    public var gesperrt: Bool? = nil
+
+    public var istArzt: Bool { rollen.contains("arzt") }
+
+    /// „Zahnärzt:in, Admin“
+    public var rollenText: String { rollen.map(Benutzer.rollenName).joined(separator: ", ") }
+
+    public static let alleRollen = ["arzt", "assistenz", "verwaltung", "admin"]
+
+    public static func rollenName(_ rolle: String) -> String {
+        switch rolle {
+        case "arzt": return "Zahnärzt:in"
+        case "assistenz": return "Assistenz"
+        case "verwaltung": return "Verwaltung"
+        case "admin": return "Admin"
+        default: return rolle
+        }
+    }
+}
+
+/// Gekoppeltes Gerät (`GET /geraete`, nur Admin).
+public struct Geraet: Codable, Identifiable, Hashable, Sendable {
+    public let id: String
+    /// `ipad` oder `mac`
+    public let typ: String
+    public let name: String
+    public let raumId: String?
+    public let gekoppeltAm: String?
+    public let zuletztGesehen: String?
+    public let widerrufen: Bool
+
+    public var typText: String {
+        if typ == "ipad" { return "iPad" }
+        return raumId == nil ? "Mac (Zentrale)" : "iMac im Raum"
+    }
+}
+
+/// Neuer Kopplungscode (`POST /geraete/kopplungscode`). `qr` ist der Inhalt für den QR-Code.
+public struct Kopplungscode: Codable, Hashable, Sendable {
+    public struct QR: Codable, Hashable, Sendable {
+        public let server: String?
+        public let code: String
+        public let caSha256: String?
+    }
+
+    public let code: String
+    public let laeuftAb: String
+    public let qr: QR
+
+    /// Kopplungs-JSON wie im QR-Code. `server` ersetzt die Adresse (z. B. `https://localhost:8443` für den
+    /// Simulator auf demselben Mac).
+    public func json(server: String? = nil) -> String {
+        let d = KopplungsDaten(server: server ?? qr.server ?? "", code: code, caSha256: qr.caSha256)
+        let e = JSONCoding.encoder
+        guard let daten = try? e.encode(d), let text = String(data: daten, encoding: .utf8) else { return code }
+        return text
+    }
+}
+
+/// Kurzer Systemstatus (`GET /system/status`), für alle angemeldeten Personen.
+public struct SystemKurz: Codable, Hashable, Sendable {
+    public let version: String
+    /// Server läuft als `chairside server testmodus`: Beispielgespräch statt Aufnahme möglich
+    public var testmodus: Bool? = nil
+}
+
+/// Einwilligung zur Aufnahme erfassen (`POST /patienten/{id}/einwilligungen`).
+public enum EinwilligungsForm: String, CaseIterable, Identifiable, Sendable {
+    case papierScan = "papier_scan"
+    case ipadUnterschrift = "ipad_unterschrift"
+    case ordinationssoftware
+
+    public var id: String { rawValue }
+
+    public var titel: String {
+        switch self {
+        case .papierScan: return "Auf Papier unterschrieben"
+        case .ipadUnterschrift: return "Am iPad unterschrieben"
+        case .ordinationssoftware: return "In der Ordinationssoftware erfasst"
+        }
+    }
 }
 
 public struct Einwilligung: Codable, Hashable, Sendable {
@@ -159,6 +245,8 @@ public struct TagesplanEintrag: Codable, Identifiable, Hashable, Sendable {
     }
 
     public let terminId: String
+    /// Neu im Kalender der Zentrale; ältere Server liefern ihn nicht
+    public var raumId: String? = nil
     public let beginn: String
     public let ende: String
     public let titel: String?
@@ -184,6 +272,8 @@ public struct Behandlung: Codable, Identifiable, Hashable, Sendable {
     public let raumId: String
     public let behandlerId: String
     public let terminId: String?
+    /// Wann die Behandlung angelegt wurde (ISO, UTC)
+    public var erstelltAm: String? = nil
     public let dauerMs: Int?
     public let offeneRueckfragen: Int
     public let hinweis: String?
@@ -227,6 +317,8 @@ public struct Befund: Codable, Hashable, Sendable {
     public let flaechen: [String]
     public let beschreibung: String
     public let belege: [Beleg]
+    /// Zahn nicht wörtlich im Satz, aus dem Gespräch davor übernommen (setzt die Prüfung am Server)
+    public var zahnAngenommen: Bool? = nil
 }
 
 public struct Anaesthesie: Codable, Hashable, Sendable {
@@ -243,6 +335,8 @@ public struct Therapie: Codable, Hashable, Sendable {
     public let anaesthesie: Anaesthesie?
     public let beschreibung: String
     public let belege: [Beleg]
+    /// wie bei `Befund`
+    public var zahnAngenommen: Bool? = nil
 }
 
 /// Aufklärungsprotokoll (Schema 1.1): was zu einem Thema besprochen wurde, jeweils mit Zitat.
@@ -502,4 +596,49 @@ public enum JSONCoding {
         e.outputFormatting = [.sortedKeys]
         return e
     }
+}
+
+// MARK: - Zentrale: Leistungen, Lernen, Golden Set
+
+/// Eine Leistung aus einem freigegebenen Eintrag (`GET /leistungen`). Ohne Zitate und ohne Inhalte des Eintrags.
+public struct LeistungZeile: Codable, Identifiable, Hashable, Sendable {
+    public let id: String
+    public let behandlungId: String
+    public let position: String
+    public let anzahl: Int
+    public let zahnFdi: String?
+    /// `vorgeschlagen`, `bestaetigt`, `manuell` oder `gestrichen`
+    public let status: String
+    public let regelId: String?
+    public let freigegebenAm: String
+    public let patient: Aufgabe.PatientKurz
+    public let behandlerKuerzel: String
+
+    public var gestrichen: Bool { status == "gestrichen" }
+}
+
+/// Lern-Baustein (`GET /lernbausteine`): bisher nur Wörter für die Spracherkennung (Typ `vokabular`).
+/// Ein Wort wirkt erst, wenn eine Ärztin oder ein Arzt es übernommen hat.
+public struct Lernbaustein: Codable, Identifiable, Hashable, Sendable {
+    public let id: String
+    public let version: Int
+    public let typ: String
+    public let wort: String
+    /// `korrektur:N` (aus N Korrekturen vorgeschlagen) oder `manuell:<benutzer>`
+    public let herkunft: String
+    /// `vorgeschlagen`, `aktiv`, `abgelehnt` oder `abgeloest`
+    public let status: String
+    public let entschiedenAm: String?
+
+    /// Aus wie vielen Behandlungen der Vorschlag stammt (nur bei Vorschlägen aus Korrekturen).
+    public var korrekturen: Int? {
+        guard herkunft.hasPrefix("korrektur:") else { return nil }
+        return Int(herkunft.dropFirst("korrektur:".count))
+    }
+}
+
+/// Antwort auf `POST /test/behandlungen/{id}/golden`: wohin der Ordner geschrieben wurde.
+public struct GoldenErgebnis: Codable, Hashable, Sendable {
+    public let ordner: String
+    public let name: String
 }

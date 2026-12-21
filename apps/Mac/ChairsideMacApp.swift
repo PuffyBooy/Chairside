@@ -14,6 +14,8 @@ struct ChairsideMacApp: App {
                 .environment(\.praxis, zustand.praxis)
                 .tint(zustand.praxis.farben.basis)
                 .frame(minWidth: 1100, minHeight: 700)
+                // „Klar“ hat nur helle Farben; im Dunkelmodus wären Formularfelder sonst schwarz auf dunkel
+                .preferredColorScheme(.light)
         }
         .windowStyle(.hiddenTitleBar)
         .defaultSize(width: 1400, height: 880)
@@ -44,6 +46,7 @@ private struct Wurzel: View {
         .sheet(isPresented: Binding(get: { zustand.touchIDAngebot && zustand.phase == .angemeldet },
                                     set: { if !$0 { zustand.touchIDAngebotSchliessen() } })) {
             TouchIDAngebot()
+                .preferredColorScheme(.light)
                 .environment(zustand)
                 .environment(\.praxis, zustand.praxis)
         }

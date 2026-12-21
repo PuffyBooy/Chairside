@@ -11,6 +11,9 @@ struct EintragAnsicht: View {
     @State private var pinFreigabe = false
     @State private var kopiert = false
     @State private var bearbeitet: BearbeitbaresFeld?
+    @State private var golden = false
+    @State private var goldenOrdner: String?
+    @Environment(\.testmodus) private var testmodus
 
     var body: some View {
         VStack(spacing: 0) {
@@ -55,6 +58,9 @@ struct EintragAnsicht: View {
         .background(RoundedRectangle(cornerRadius: Radius.karte).fill(Farbe.flaeche))
         .overlay(RoundedRectangle(cornerRadius: Radius.karte).strokeBorder(Farbe.linie))
         .clipShape(RoundedRectangle(cornerRadius: Radius.karte))
+        .sheet(isPresented: $golden) {
+            GoldenBlatt(eintrag: eintrag) { goldenOrdner = $0 }
+        }
         .sheet(isPresented: $pinFreigabe) {
             PINFreigabe(name: eintrag.kontext.patientName) { pin in
                 Task { await eintrag.freigeben(pin: pin) }
@@ -143,6 +149,9 @@ struct EintragAnsicht: View {
                                             .buttonStyle(.link)
                                             .disabled(eintrag.aktionLaeuft)
                                     }
+                                }
+                                if let a = z.zahnAnnahme {
+                                    ZahnAnnahmeHinweis(annahme: a, eintrag: eintrag)
                                 }
                                 ForEach(Array(z.belege.enumerated()), id: \.offset) { _, beleg in
                                     zitatZeile(beleg.zitat, zeit: nil, abschnitt: beleg.abschnitt)
@@ -247,6 +256,15 @@ struct EintragAnsicht: View {
                     : "Freigegeben. Jetzt den Kartei-Text in die Ordinationssoftware einfügen.")
                     .foregroundStyle(Farbe.textGedaempft)
                 Spacer()
+                if testmodus && eintrag.istEigene && eintrag.behandlung?.audioGeloescht == false {
+                    Button {
+                        golden = true
+                    } label: {
+                        Label(goldenOrdner == nil ? "Ins Golden Set" : "Im Golden Set", systemImage: "tray.and.arrow.down")
+                    }
+                    .buttonStyle(SekundaerKnopfStil())
+                    .help("Nur im Testmodus: Aufnahme und Eintrag als Rollenspiel fürs Golden Set ablegen. Vor „Eingefügt“, danach ist das Audio weg.")
+                }
                 Button {
                     kopieren(eintrag.karteiText)
                 } label: {
@@ -453,5 +471,79 @@ private struct PINFreigabe: View {
         guard !pin.isEmpty else { return }
         freigeben(pin)
         schliessen()
+    }
+}
+
+/// Testmodus: Rollenspiel-Aufnahme samt freigegebenem Eintrag als Golden-Set-Ordner ablegen
+/// (`daten/golden-v1/rNN/`). Danach die Entwürfe `entwurf_referenz_*.txt` von Hand prüfen (eval/README.md).
+private struct GoldenBlatt: View {
+    let eintrag: EintragModell
+    let fertig: (String) -> Void
+    @Environment(\.dismiss) private var schliessen
+    @State private var szenario = ""
+    @State private var notizen = ""
+    @State private var laeuft = false
+    @State private var fehler: String?
+    @State private var ergebnis: GoldenErgebnis?
+
+    private var szenarioZahl: Int? { Int(szenario.trimmingCharacters(in: .whitespaces)) }
+    private var szenarioOk: Bool { szenario.trimmingCharacters(in: .whitespaces).isEmpty || (szenarioZahl.map { (1...99).contains($0) } ?? false) }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text("Ins Golden Set").font(.title2.weight(.semibold))
+            if let ergebnis {
+                Label("Abgelegt als \(ergebnis.name)", systemImage: "checkmark.circle").font(.headline)
+                Text(ergebnis.ordner).font(.callout.monospaced()).textSelection(.enabled)
+                Text("Als Nächstes am Server-Mac in diesem Ordner die beiden Dateien entwurf_referenz_arzt.txt und entwurf_referenz_patient.txt Wort für Wort gegen die Aufnahme prüfen und als referenz_arzt.txt und referenz_patient.txt speichern. Danach kann „Eingefügt“ bestätigt werden.")
+                    .foregroundStyle(Farbe.textGedaempft)
+                    .fixedSize(horizontal: false, vertical: true)
+                HStack {
+                    Spacer()
+                    Button("Fertig") { schliessen() }.buttonStyle(PrimaerKnopfStil()).keyboardShortcut(.defaultAction)
+                }
+            } else {
+                Text("Legt Aufnahme, Transkript und den freigegebenen Eintrag als Rollenspiel ab. Nur mit gespielten Gesprächen, nie mit echten Patient:innen.")
+                    .foregroundStyle(Farbe.textGedaempft)
+                    .fixedSize(horizontal: false, vertical: true)
+                Form {
+                    TextField("Szenario-Nummer aus docs/m0-aufnahmetag.md (optional)", text: $szenario)
+                    TextField("Notizen (z. B. wer gespielt hat, Störgeräusche)", text: $notizen, axis: .vertical)
+                        .lineLimit(3...6)
+                }
+                .formStyle(.grouped)
+                if !szenarioOk {
+                    Text("Szenario: eine Zahl von 1 bis 99.").foregroundStyle(Farbe.aufnahmeRot)
+                }
+                FehlerText(fehler)
+                HStack {
+                    Spacer()
+                    if laeuft { ProgressView().controlSize(.small) }
+                    Button("Abbrechen") { schliessen() }.buttonStyle(SekundaerKnopfStil()).keyboardShortcut(.cancelAction)
+                    Button("Ablegen", action: ablegen)
+                        .buttonStyle(PrimaerKnopfStil())
+                        .disabled(!szenarioOk || laeuft)
+                        .keyboardShortcut(.defaultAction)
+                }
+            }
+        }
+        .padding(24)
+        .frame(width: 520)
+    }
+
+    private func ablegen() {
+        laeuft = true
+        Task {
+            defer { laeuft = false }
+            do {
+                let e = try await eintrag.api.insGoldenSet(eintrag.id, szenario: szenarioZahl,
+                                                           notizen: notizen.trimmingCharacters(in: .whitespacesAndNewlines))
+                ergebnis = e
+                fertig(e.ordner)
+                fehler = nil
+            } catch {
+                fehler = error.localizedDescription
+            }
+        }
     }
 }

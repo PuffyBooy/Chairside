@@ -99,6 +99,7 @@ public struct KopplungsAnsicht: View {
     @State private var fingerabdruck = ""
     @State private var laeuft = false
     @State private var fehler: String?
+    @State private var scannen = false
 
     public init() {}
 
@@ -137,7 +138,17 @@ public struct KopplungsAnsicht: View {
             .scrollDisabled(true)
             .frame(maxHeight: 260)
 
-            Text("Tipp: Den Inhalt des QR-Codes (JSON) kann man auch komplett ins Feld „Server-Adresse“ einfügen.")
+            #if os(iOS)
+            Button {
+                scannen = true
+            } label: {
+                Label("QR-Code scannen", systemImage: "qrcode.viewfinder")
+                    .frame(maxWidth: .infinity, minHeight: 44)
+            }
+            .buttonStyle(.bordered)
+            #endif
+
+            Text("Den QR-Code zeigt die Mac-App unter „Räume & Geräte“ › „Gerät koppeln“. Den Kopplungstext von dort kann man auch komplett ins Feld „Server-Adresse“ einfügen.")
                 .font(.footnote)
                 .foregroundStyle(Farbe.textGedaempft)
 
@@ -157,6 +168,17 @@ public struct KopplungsAnsicht: View {
         }
         .padding(28)
         .frame(maxWidth: 560)
+        #if os(iOS)
+        .sheet(isPresented: $scannen) {
+            QRScannerBlatt { text in
+                if KopplungsDaten.ausQR(text) != nil {
+                    server = text
+                } else {
+                    fehler = "Das ist kein Chairside-QR-Code."
+                }
+            }
+        }
+        #endif
         .onChange(of: server) { _, neu in
             if let qr = KopplungsDaten.ausQR(neu) {
                 server = qr.server

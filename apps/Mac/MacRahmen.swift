@@ -7,7 +7,7 @@ enum Bereich: String, CaseIterable, Identifiable {
     case raum
     case uebersicht, kalender, patienten, freigaben, aufgaben
     case eintraege, leistungen, lernen
-    case raeume, einstellungen
+    case raeume, personen, einstellungen
 
     var id: String { rawValue }
 
@@ -22,7 +22,8 @@ enum Bereich: String, CaseIterable, Identifiable {
         case .eintraege: return "Einträge"
         case .leistungen: return "Leistungen"
         case .lernen: return "Lernen"
-        case .raeume: return "Räume & Mikros"
+        case .raeume: return "Räume & Geräte"
+        case .personen: return "Personen"
         case .einstellungen: return "Einstellungen"
         }
     }
@@ -38,7 +39,8 @@ enum Bereich: String, CaseIterable, Identifiable {
         case .eintraege: return "doc.text"
         case .leistungen: return "list.bullet.rectangle"
         case .lernen: return "book.closed"
-        case .raeume: return "mic"
+        case .raeume: return "ipad.and.iphone"
+        case .personen: return "person.crop.circle"
         case .einstellungen: return "gearshape"
         }
     }
@@ -50,15 +52,20 @@ enum Bereich: String, CaseIterable, Identifiable {
     }
 
     /// Am Raum-Mac (beim Koppeln einem Raum zugeordnet) steht der Behandlungsraum oben.
-    static func gruppen(raumMac: Bool) -> [Gruppe] {
-        [Gruppe(titel: "Praxisalltag", bereiche: (raumMac ? [.raum] : []) + [.uebersicht, .kalender, .patienten, .freigaben, .aufgaben])]
-            + weitere
+    /// Admin sieht keine Inhalte, nur die Verwaltung; wer nicht Admin ist, sieht die Verwaltung nicht.
+    static func gruppen(raumMac: Bool, ich: Ich?) -> [Gruppe] {
+        let admin = ich?.istAdmin == true
+        let system = Gruppe(titel: "System", bereiche: admin ? [.raeume, .personen, .einstellungen] : [.einstellungen])
+        guard ich?.siehtPatienten == true else { return [system] }
+        let raum: [Bereich] = raumMac && ich?.darfBehandeln == true ? [.raum] : []
+        // Einträge: wer behandelt; Leistungen: Ärzt:innen und Verwaltung; Lernen: nur Ärzt:innen (Zustimmung)
+        var doku: [Bereich] = []
+        if ich?.darfBehandeln == true { doku.append(.eintraege) }
+        if ich?.istArzt == true || ich?.rollen.contains("verwaltung") == true { doku.append(.leistungen) }
+        if ich?.istArzt == true { doku.append(.lernen) }
+        let alltag = Gruppe(titel: "Praxisalltag", bereiche: raum + [.uebersicht, .kalender, .patienten, .freigaben, .aufgaben])
+        return doku.isEmpty ? [alltag, system] : [alltag, Gruppe(titel: "Dokumentation", bereiche: doku), system]
     }
-
-    private static let weitere = [
-        Gruppe(titel: "Dokumentation", bereiche: [.eintraege, .leistungen, .lernen]),
-        Gruppe(titel: "System", bereiche: [.raeume, .einstellungen]),
-    ]
 }
 
 /// Seitenleiste links, Inhaltsfläche rechts (weiß, 14 pt Radius, auf Grau).
@@ -68,6 +75,14 @@ struct MacRahmen: View {
     @State private var freigaben: FreigabenModell?
     @State private var raum: RaumModell?
     @State private var aufgaben: AufgabenModell?
+    @State private var kalender: KalenderModell?
+    @State private var patienten: PatientenModell?
+    @State private var verwaltung: VerwaltungModell?
+    @State private var stamm: Stammdaten?
+    @State private var uebersicht: KalenderModell?
+    @State private var eintraege: EintraegeModell?
+    @State private var leistungen: LeistungenModell?
+    @State private var lernen: LernenModell?
 
     var body: some View {
         HStack(spacing: 0) {
@@ -81,26 +96,46 @@ struct MacRahmen: View {
                 .padding(.vertical, 12)
                 .padding(.trailing, 12)
         }
+        .environment(\.testmodus, stamm?.testmodus ?? false)
         .onChange(of: zustand.ich) { _, neu in
             if let neu { raum?.ich = neu }
         }
         .task {
+            guard let api = zustand.api, let ich = zustand.ich else { return }
+            let stamm = Stammdaten(api: api)
+            self.stamm = stamm
+            if ich.siehtPatienten {
+                kalender = KalenderModell(api: api, ich: ich, stamm: stamm)
+                patienten = PatientenModell(api: api, ich: ich, stamm: stamm)
+                uebersicht = KalenderModell(api: api, ich: ich, stamm: stamm)
+                bereich = .uebersicht
+            }
+            if ich.darfBehandeln { eintraege = EintraegeModell(api: api, ich: ich, stamm: stamm) }
+            if ich.istArzt || ich.rollen.contains("verwaltung") { leistungen = LeistungenModell(api: api) }
+            if ich.istArzt { lernen = LernenModell(api: api) }
+            // Testmodus-Knöpfe (Beispielgespräch, Golden Set) brauchen den Stand vom Server
+            Task { try? await stamm.laden() }
+            if ich.istAdmin {
+                verwaltung = VerwaltungModell(api: api, stamm: stamm, eigeneAdresse: zustand.kopplung?.server)
+                // Admin sieht keine Behandlungen: gleich in die Verwaltung
+                if !ich.siehtPatienten { bereich = .raeume }
+            }
             // Raum-Mac: eigener Ablauf für den Behandlungsraum (Tagesplan, Aufnahme, Prüfen)
-            if let api = zustand.api, let ich = zustand.ich, let raumId = zustand.kopplung?.raumId {
+            if ich.darfBehandeln, let raumId = zustand.kopplung?.raumId {
                 raum = RaumModell(api: api, ich: ich, raumId: raumId, praxis: zustand.praxis)
                 bereich = .raum
             }
         }
         .task {
-            // Liste alle 5 s auffrischen, solange jemand angemeldet ist (Zähler in der Seitenleiste).
-            // Später ersetzt durch Ereignisse über /ws/ereignisse.
-            guard let api = zustand.api, let ich = zustand.ich else { return }
+            // Liste aktuell halten (Zähler in der Seitenleiste): bei jedem Ereignis vom Server, sonst
+            // als Sicherheitsnetz jede Minute (ohne WebSocket alle 5 s).
+            guard let api = zustand.api, let ich = zustand.ich, ich.siehtPatienten else { return }
             let modell = FreigabenModell(api: api, ich: ich)
             modell.praxis = zustand.praxis
             freigaben = modell
             while !Task.isCancelled {
                 await modell.laden()
-                try? await Task.sleep(for: .seconds(5))
+                await zustand.warteAufAenderung(sonst: .seconds(5))
             }
         }
         .task {
@@ -110,7 +145,7 @@ struct MacRahmen: View {
             aufgaben = modell
             while !Task.isCancelled {
                 await modell.laden()
-                try? await Task.sleep(for: .seconds(10))
+                await zustand.warteAufAenderung(sonst: .seconds(10))
             }
         }
     }
@@ -125,8 +160,30 @@ struct MacRahmen: View {
             EinstellungenAnsicht()
         case .raum:
             if let raum { RaumAnsicht(raum: raum) } else { ProgressView() }
-        default:
-            Platzhalter(bereich: bereich)
+        case .kalender:
+            if let kalender {
+                KalenderAnsicht(modell: kalender, oeffneAkte: { pid in
+                    patienten?.auswahl = pid
+                    bereich = .patienten
+                })
+            } else { Platzhalter(bereich: .kalender) }
+        case .patienten:
+            if let patienten { PatientenAnsicht(modell: patienten) } else { Platzhalter(bereich: .patienten) }
+        case .raeume:
+            if let verwaltung { RaeumeGeraeteAnsicht(modell: verwaltung) } else { Platzhalter(bereich: .raeume) }
+        case .personen:
+            if let verwaltung { PersonenAnsicht(modell: verwaltung) } else { Platzhalter(bereich: .personen) }
+        case .uebersicht:
+            if let uebersicht, let ich = zustand.ich {
+                UebersichtAnsicht(kalender: uebersicht, freigaben: freigaben, aufgaben: aufgaben, ich: ich,
+                                  gehe: { bereich = $0 })
+            } else { Platzhalter(bereich: .uebersicht) }
+        case .eintraege:
+            if let eintraege { EintraegeAnsicht(modell: eintraege) } else { Platzhalter(bereich: .eintraege) }
+        case .leistungen:
+            if let leistungen { LeistungenAnsicht(modell: leistungen) } else { Platzhalter(bereich: .leistungen) }
+        case .lernen:
+            if let lernen { LernenAnsicht(modell: lernen) } else { Platzhalter(bereich: .lernen) }
         }
     }
 }
@@ -159,7 +216,7 @@ private struct Seitenleiste: View {
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 2) {
-                    ForEach(Bereich.gruppen(raumMac: zustand.kopplung?.raumId != nil)) { gruppe in
+                    ForEach(Bereich.gruppen(raumMac: zustand.kopplung?.raumId != nil, ich: zustand.ich)) { gruppe in
                         Text(gruppe.titel.uppercased())
                             .font(.system(size: 11.5, weight: .semibold))
                             .tracking(0.6)
@@ -286,9 +343,9 @@ private struct Platzhalter: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 24) {
-            Seitenkopf(bereich: bereich, untertitel: "Kommt in einer der nächsten Etappen.") { EmptyView() }
+            Seitenkopf(bereich: bereich, untertitel: "Für deine Rolle nicht freigeschaltet.") { EmptyView() }
             ContentUnavailableView(bereich.titel, systemImage: bereich.symbol,
-                                   description: Text("Dieser Bereich ist noch nicht gebaut."))
+                                   description: Text("Diesen Bereich sehen nur bestimmte Rollen."))
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .padding(28)

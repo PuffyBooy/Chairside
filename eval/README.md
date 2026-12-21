@@ -19,6 +19,18 @@ daten/golden-v1/
 └─ _ergebnisse/                  wird erzeugt, enthält Transkripte und Entwürfe (Inhalte!)
 ```
 
+## Mit der App aufnehmen (Testmodus)
+
+Im Testmodus (`chairside server testmodus`) gibt es im Eintrag nach der Freigabe den Knopf **Ins Golden Set**. Er schreibt den nächsten freien Ordner `rNN/` nach `daten/golden-v1/` (neben dem Testmodus-Datenordner):
+
+- `aufnahme.wav` so, wie das Raumgerät aufgenommen hat (Stereo, 16 kHz, Kanaltausch schon angewendet)
+- `entwurf_referenz_arzt.txt`, `entwurf_referenz_patient.txt`: Text der Spracherkennung je Kanal. **Nicht die Referenz.** Gegen die Aufnahme Wort für Wort korrigieren und als `referenz_arzt.txt` / `referenz_patient.txt` speichern, sonst wird die Aufnahme bei `eval asr` übersprungen bzw. misst sich an sich selbst.
+- `referenz_transkript.json`: Abschnitte mit Sprecher aus der Erkennung, ebenfalls prüfen
+- `referenz_eintrag.json`: der freigegebene Eintrag (also so, wie die Ärztin ihn haben will)
+- `meta.toml`: Kürzel, Szenario, Notizen, `quelle = "app-testmodus"`
+
+Geht nur vor „Eingefügt“ (danach ist das Audio gelöscht) und nicht bei Beispielgesprächen ohne Audio.
+
 ## Kennzahlen
 
 | Kennzahl | Wie gerechnet | Abnahme (Vorschlag, Plan 14) |

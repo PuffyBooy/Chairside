@@ -34,7 +34,10 @@ class Kern:
     llm_fabrik: Callable[[], Sprachmodell]
     asr_fabrik: Callable[[], Spracherkennung]
     regel_ordner: Path | None = None
-    sperre: threading.RLock = field(default_factory=threading.RLock)
+    # Bewusst Lock statt RLock: FastAPI nimmt die Sperre in der Abhängigkeit `kern` in einem Thread und gibt sie
+    # nach der Antwort oft in einem anderen frei. Ein RLock wirft dann RuntimeError und bleibt für immer belegt.
+    # Nicht verschachteln (nicht wiedereintrittsfähig).
+    sperre: threading.Lock = field(default_factory=threading.Lock)
     _regeln: list[Regel] | None = None
 
     @staticmethod
@@ -103,8 +106,11 @@ class Kern:
         return self.ent(STAMMDATEN, tabelle, spalte, zeile, geheim)
 
     def ereignis(self, ziel: str, typ: str, nutzlast: dict[str, Any]) -> None:
-        """Nur IDs und Status (Plan 5.4)."""
-        self.conn.execute(
-            "INSERT INTO ereignis (ziel, typ, nutzlast, erstellt_am) VALUES (?,?,?,?)",
-            (ziel, typ, json.dumps(nutzlast), self.uhr.iso()),
-        )
+        """Nur IDs und Status (Plan 5.4). Was einen Raum betrifft (Tagesplan, Aufnahme), sieht auch die
+        Zentrale (Kalender, Freigaben)."""
+        ziele = [ziel, "zentrale"] if ziel.startswith("raum:") else [ziel]
+        for z in ziele:
+            self.conn.execute(
+                "INSERT INTO ereignis (ziel, typ, nutzlast, erstellt_am) VALUES (?,?,?,?)",
+                (z, typ, json.dumps(nutzlast), self.uhr.iso()),
+            )
