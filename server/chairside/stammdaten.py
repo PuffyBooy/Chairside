@@ -235,6 +235,7 @@ def tagesplan(k: Kern, s: Sitzung, raum_id: str, tag: date) -> list[dict[str, An
         ).fetchone()
         plan.append({
             "termin_id": t["id"],
+            "raum_id": t["raum_id"],
             "beginn": t["beginn"],
             "ende": t["ende"],
             "titel": k.ent_stamm("termin", "titel_enc", t["id"], t["titel_enc"]),

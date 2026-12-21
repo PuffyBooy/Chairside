@@ -1997,6 +1997,281 @@
         }
       }
     },
+    "/api/v1/leistungen": {
+      "get": {
+        "tags": [
+          "Zentrale"
+        ],
+        "summary": "Leistungen Liste",
+        "operationId": "leistungen_liste_api_v1_leistungen_get",
+        "parameters": [
+          {
+            "name": "von",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "title": "Von"
+            }
+          },
+          {
+            "name": "bis",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "title": "Bis"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": true
+                  },
+                  "title": "Response Leistungen Liste Api V1 Leistungen Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/lernbausteine": {
+      "get": {
+        "tags": [
+          "Lernen"
+        ],
+        "summary": "Lernbausteine",
+        "description": "Bausteine (neueste Version). Rechnet vorher neue Vorschläge aus den Korrekturen.",
+        "operationId": "lernbausteine_api_v1_lernbausteine_get",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": true
+                  },
+                  "title": "Response Lernbausteine Api V1 Lernbausteine Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Lernen"
+        ],
+        "summary": "Baustein Anlegen",
+        "description": "Wort direkt eintragen (Ärzt:in). Wirkt sofort, das Eintragen gilt als Zustimmung.",
+        "operationId": "baustein_anlegen_api_v1_lernbausteine_post",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BausteinAnfrage"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Baustein Anlegen Api V1 Lernbausteine Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/lernbausteine/{lid}/entscheiden": {
+      "post": {
+        "tags": [
+          "Lernen"
+        ],
+        "summary": "Baustein Entscheiden",
+        "operationId": "baustein_entscheiden_api_v1_lernbausteine__lid__entscheiden_post",
+        "parameters": [
+          {
+            "name": "lid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Lid"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EntscheidungAnfrage"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Baustein Entscheiden Api V1 Lernbausteine  Lid  Entscheiden Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/behandlungen": {
       "post": {
         "tags": [
@@ -2062,6 +2337,7 @@
           "Behandlung"
         ],
         "summary": "Behandlungen",
+        "description": "`patient` filtert auf eine Person (Akte in der Zentrale).",
         "operationId": "behandlungen_api_v1_behandlungen_get",
         "parameters": [
           {
@@ -2113,6 +2389,22 @@
             }
           },
           {
+            "name": "patient",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Patient"
+            }
+          },
+          {
             "name": "authorization",
             "in": "header",
             "required": false,
@@ -2141,6 +2433,139 @@
                     "additionalProperties": true
                   },
                   "title": "Response Behandlungen Api V1 Behandlungen Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/test/behandlungen/{bid}/golden": {
+      "post": {
+        "tags": [
+          "Testmodus"
+        ],
+        "summary": "Golden",
+        "description": "Nur im Testmodus: aufgenommenes Rollenspiel samt freigegebenem Eintrag als Golden-Set-Ordner unter\n`daten/golden-v1/` ablegen (eval/README.md). Nur die behandelnde Ärztin, vor „Eingefügt“.",
+        "operationId": "golden_api_v1_test_behandlungen__bid__golden_post",
+        "parameters": [
+          {
+            "name": "bid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Bid"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GoldenAnfrage"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Golden Api V1 Test Behandlungen  Bid  Golden Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/test/beispielgespraech": {
+      "post": {
+        "tags": [
+          "Testmodus"
+        ],
+        "summary": "Beispielgespraech",
+        "description": "Nur im Testmodus: Behandlung zum Termin anlegen und ein Beispiel-Transkript (Rollenspiel, nur\nPlatzhalter) statt einer Aufnahme einspielen. Danach läuft derselbe Weg wie nach einer echten Aufnahme.",
+        "operationId": "beispielgespraech_api_v1_test_beispielgespraech_post",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BeispielAnfrage"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Beispielgespraech Api V1 Test Beispielgespraech Post"
                 }
               }
             }
@@ -3356,6 +3781,24 @@
         ],
         "title": "AufgabeAnfrage"
       },
+      "BausteinAnfrage": {
+        "properties": {
+          "typ": {
+            "type": "string",
+            "title": "Typ",
+            "default": "vokabular"
+          },
+          "wort": {
+            "type": "string",
+            "title": "Wort"
+          }
+        },
+        "type": "object",
+        "required": [
+          "wort"
+        ],
+        "title": "BausteinAnfrage"
+      },
       "BehandlungAnfrage": {
         "properties": {
           "termin_id": {
@@ -3405,6 +3848,25 @@
         },
         "type": "object",
         "title": "BehandlungAnfrage"
+      },
+      "BeispielAnfrage": {
+        "properties": {
+          "termin_id": {
+            "type": "string",
+            "title": "Termin Id"
+          },
+          "beispiel": {
+            "type": "string",
+            "pattern": "^rollenspiel-\\d{2}$",
+            "title": "Beispiel",
+            "default": "rollenspiel-01"
+          }
+        },
+        "type": "object",
+        "required": [
+          "termin_id"
+        ],
+        "title": "BeispielAnfrage"
       },
       "BenutzerAnfrage": {
         "properties": {
@@ -3518,6 +3980,20 @@
         ],
         "title": "EinwilligungAnfrage"
       },
+      "EntscheidungAnfrage": {
+        "properties": {
+          "aktion": {
+            "type": "string",
+            "title": "Aktion",
+            "description": "uebernehmen | ablehnen | entfernen"
+          }
+        },
+        "type": "object",
+        "required": [
+          "aktion"
+        ],
+        "title": "EntscheidungAnfrage"
+      },
       "FreigabeAnfrage": {
         "properties": {
           "entwurf_version": {
@@ -3563,6 +4039,31 @@
           "methode"
         ],
         "title": "FreigabeAnfrage"
+      },
+      "GoldenAnfrage": {
+        "properties": {
+          "szenario": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 99.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Szenario"
+          },
+          "notizen": {
+            "type": "string",
+            "maxLength": 500,
+            "title": "Notizen",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "title": "GoldenAnfrage"
       },
       "GrundAnfrage": {
         "properties": {

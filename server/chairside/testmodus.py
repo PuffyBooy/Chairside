@@ -71,7 +71,7 @@ def starte(e: Einstellungen, daten: Path, neu: bool, termine: int) -> int:
     if erstes_mal:
         ersteinrichtung(k, ADMIN, ADMIN_PIN)
 
-    server, adresse = _baue_server(e, k, ohne_tls=False)
+    server, adresse = _baue_server(e, k, ohne_tls=False, testmodus=True)
     faden = threading.Thread(target=server.run, name="uvicorn", daemon=True)
     faden.start()
     for _ in range(300):
@@ -120,6 +120,9 @@ def starte(e: Einstellungen, daten: Path, neu: bool, termine: int) -> int:
         f"              Admin ({ADMIN}), PIN {ADMIN_PIN}\n"
         f"Aufnehmen:    Seitenleiste „Behandlungsraum“, einen freien Termin in {RAUM} anklicken, „Aufnahme starten“.\n"
         "              Jeder Neustart des Testmodus legt neue freie Termine an.\n"
+        "Ohne Mikro:   „Kalender“, Termin anklicken, „Beispielgespräch einspielen“ (Rollenspiel statt Aufnahme).\n"
+        "In der App:   als ADMIN Räume, Personen und Geräte (iPad: „Gerät koppeln“, QR/Text);\n"
+        "              als DR-A oder AS-B Patient:innen, Einwilligung und Termine. Kein Terminal nötig.\n"
         "Beenden:      Strg+C\n"
         "═════════════════════════════════════════\n",
         file=sys.stderr,

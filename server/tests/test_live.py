@@ -340,7 +340,7 @@ def test_asr_fehler_wird_sichtbar_und_erholt_sich(praxis: Praxis) -> None:
     st = praxis.mac.get(f"/behandlungen/{bid}")
     assert st["status"] == "nachlauf" and st["asr_fehler"] == "RuntimeError"
     typen = [r[0] for r in praxis.k.conn.execute("SELECT typ FROM ereignis WHERE typ = 'asr_fehler'")]
-    assert len(typen) == 2  # Raum und behandelnde Ärzt:in, einmal
+    assert len(typen) == 3  # Raum, Zentrale und behandelnde Ärzt:in, einmal
     asr.ein_schritt()  # Pause läuft noch: kein neuer Versuch
     assert (
         praxis.k.conn.execute("SELECT asr_fehlversuche FROM behandlung WHERE id = ?", (bid,)).fetchone()[0]

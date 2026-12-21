@@ -159,6 +159,22 @@ public final class AufnahmeModell: Identifiable {
         }
     }
 
+    /// Sender vertauscht: Sender 1 steckt bei der Patient:in, Sender 2 bei der Ärzt:in.
+    public private(set) var senderVertauscht = false
+
+    /// Kanäle am Server umschalten (auch für schon Erkanntes). Geht bis kurz nach dem Stopp.
+    public func senderVertauschen() async {
+        aktionLaeuft = true
+        defer { aktionLaeuft = false }
+        let neu = !senderVertauscht
+        do {
+            try await api.kanaeleSetzen(id, links: neu ? "patient" : "arzt", rechts: neu ? "arzt" : "patient")
+            senderVertauscht = neu
+        } catch {
+            fehler = error.localizedDescription
+        }
+    }
+
     /// Aufnahme verwerfen (nur die behandelnde Ärztin / der Arzt). Der Server löscht das Audio.
     public func verwerfen() async {
         guard phase == .laeuft || phase == .pausiert else { return }
@@ -392,7 +408,10 @@ final class Aufnehmer: @unchecked Sendable {
         try s.setCategory(.record, mode: .measurement, options: [])
         try? s.setPreferredSampleRate(48_000)
         try s.setActive(true)
+        Mikrofone.anwenden(s)
         if s.maximumInputNumberOfChannels >= 2 { try? s.setPreferredInputNumberOfChannels(2) }
+        #else
+        Mikrofone.anwenden(engine)
         #endif
         try motorStarten()
         beobachter = NotificationCenter.default.addObserver(forName: .AVAudioEngineConfigurationChange, object: engine,
@@ -466,7 +485,7 @@ final class Aufnehmer: @unchecked Sendable {
         #if os(iOS)
         let name = AVAudioSession.sharedInstance().currentRoute.inputs.first?.portName ?? "Mikrofon"
         #else
-        let name = AVCaptureDevice.default(for: .audio)?.localizedName ?? "Mikrofon"
+        let name = Mikrofone.gewaehltName ?? AVCaptureDevice.default(for: .audio)?.localizedName ?? "Mikrofon"
         #endif
         return kanaele >= 2 ? "\(name) (Stereo)" : "\(name) (Mono)"
     }

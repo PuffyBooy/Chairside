@@ -73,6 +73,7 @@ targets:
           - UIInterfaceOrientationLandscapeRight
         NSLocalNetworkUsageDescription: Chairside verbindet sich mit dem Zentralserver der Praxis im lokalen Netz.
         NSMicrophoneUsageDescription: Chairside nimmt das Behandlungsgespräch auf, wenn du die Aufnahme startest.
+        NSCameraUsageDescription: Chairside liest beim Koppeln den QR-Code vom Mac der Praxis. Es werden keine Bilder gespeichert.
         # Aufnahme läuft weiter, wenn das Display kurz ausgeht oder die App im Hintergrund ist
         UIBackgroundModes: [audio]
         NSAppTransportSecurity:
