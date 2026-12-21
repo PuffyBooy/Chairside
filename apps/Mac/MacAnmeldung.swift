@@ -73,6 +73,9 @@ struct MacAnmeldung: View {
             }
 
             FehlerText(modell.fehler)
+            if modell.zertifikatFalsch {
+                NeuKoppelnHinweis(zustand: modell.zustand)
+            }
         }
         .padding(32)
         .frame(width: 640)

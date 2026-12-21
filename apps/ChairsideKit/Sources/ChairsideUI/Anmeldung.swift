@@ -22,6 +22,9 @@ public final class AnmeldeModell {
     public private(set) var pin = ""
     public private(set) var laeuft = false
     public var fehler: String?
+    /// Der Server zeigt ein anderes Zertifikat als beim Koppeln (z. B. Testmodus mit neuem Datenordner).
+    /// Dann hilft nur neu koppeln; die Anmeldung zeigt dafür einen Knopf.
+    public private(set) var zertifikatFalsch = false
 
     public let zustand: AppZustand
 
@@ -37,8 +40,10 @@ public final class AnmeldeModell {
             kacheln = try await zustand.kacheln()
             if let g = gewaehlt, !kacheln.contains(g) { gewaehlt = nil }
             fehler = nil
+            zertifikatFalsch = false
         } catch {
             fehler = error.localizedDescription
+            zertifikatFalsch = (error as? ApiFehler)?.code == "zertifikat"
         }
     }
 
@@ -196,6 +201,29 @@ public struct KopplungsAnsicht: View {
             fehler = nil
         } catch {
             fehler = error.localizedDescription
+        }
+    }
+}
+
+/// Hinweis mit Knopf „Neu koppeln“, wenn das Zertifikat nicht mehr zur Kopplung passt.
+/// Vergisst die Kopplung dieses Geräts; danach erscheint wieder die Kopplung.
+public struct NeuKoppelnHinweis: View {
+    let zustand: AppZustand
+    @State private var fragen = false
+
+    public init(zustand: AppZustand) { self.zustand = zustand }
+
+    public var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Dieses Gerät ist mit einem anderen Server gekoppelt (zum Beispiel einem früheren Testmodus). Neu koppeln, dann den Kopplungstext vom laufenden Server einfügen.")
+                .fixedSize(horizontal: false, vertical: true)
+            Button("Neu koppeln …") { fragen = true }
+                .buttonStyle(.bordered)
+        }
+        .confirmationDialog("Kopplung dieses Geräts vergessen?", isPresented: $fragen) {
+            Button("Neu koppeln", role: .destructive) { zustand.entkoppeln() }
+        } message: {
+            Text("Danach braucht das Gerät einen neuen Kopplungscode. Am Server bleibt alles, wie es ist.")
         }
     }
 }
