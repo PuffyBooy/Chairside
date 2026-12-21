@@ -303,6 +303,36 @@ public final class ApiClient: @unchecked Sendable {
         return try await json("POST", "/aufgaben/\(id)/erledigt", body: A(erledigt: erledigt))
     }
 
+    // MARK: Zentrale: Leistungen, Lernen
+
+    /// Leistungen freigegebener Einträge, Tage der Freigabe `von` bis einschließlich `bis` (höchstens 3 Monate).
+    public func leistungen(von: Date, bis: Date) async throws -> [LeistungZeile] {
+        try await json("GET", "/leistungen", abfrage: ["von": Zeit.isoTag(von), "bis": Zeit.isoTag(bis)])
+    }
+
+    /// Lern-Bausteine (nur Ärzt:innen). Der Server rechnet dabei neue Vorschläge aus den Korrekturen aus.
+    public func lernbausteine() async throws -> [Lernbaustein] {
+        try await json("GET", "/lernbausteine")
+    }
+
+    /// Wort direkt eintragen. Wirkt sofort (das Eintragen gilt als Zustimmung).
+    public func lernbausteinAnlegen(wort: String) async throws -> Lernbaustein {
+        struct A: Encodable { let typ: String; let wort: String }
+        return try await json("POST", "/lernbausteine", body: A(typ: "vokabular", wort: wort))
+    }
+
+    /// `uebernehmen` oder `ablehnen` (Vorschlag), `entfernen` (aktives Wort).
+    public func lernbausteinEntscheiden(_ id: String, aktion: String) async throws -> Lernbaustein {
+        struct A: Encodable { let aktion: String }
+        return try await json("POST", "/lernbausteine/\(id)/entscheiden", body: A(aktion: aktion))
+    }
+
+    /// Nur im Testmodus: Rollenspiel samt freigegebenem Eintrag als Golden-Set-Ordner ablegen.
+    public func insGoldenSet(_ behandlung: String, szenario: Int?, notizen: String) async throws -> GoldenErgebnis {
+        struct A: Encodable { let szenario: Int?; let notizen: String }
+        return try await json("POST", "/test/behandlungen/\(behandlung)/golden", body: A(szenario: szenario, notizen: notizen))
+    }
+
     // MARK: Behandlung, Entwurf, Rückfragen
 
     public func behandlungen(status: String? = nil, datum: String? = nil, behandler: String? = nil) async throws -> [Behandlung] {
@@ -322,6 +352,14 @@ public final class ApiClient: @unchecked Sendable {
     /// Aufnahme über REST beenden, falls der WebSocket nicht mehr erreichbar ist.
     public func stopp(_ id: String) async throws -> Behandlung {
         try await json("POST", "/behandlungen/\(id)/stopp", idempotent: true)
+    }
+
+    /// Sender vertauscht: welche Rolle auf welchem Kanal spricht (`arzt`, `patient`, `assistenz`, `unbekannt`).
+    /// Gilt auch rückwirkend für schon erkannte Abschnitte. Nur bis kurz nach dem Stopp.
+    public func kanaeleSetzen(_ id: String, links: String, rechts: String) async throws {
+        struct A: Encodable { let L, R: String }
+        let daten = try JSONEncoder().encode(A(L: links, R: rechts))
+        _ = try await roh("PUT", "/behandlungen/\(id)/kanaele", body: daten)
     }
 
     /// Behandlung verwerfen (nur die eigene, vor der Freigabe). Löscht das Audio sofort.
@@ -349,6 +387,14 @@ public final class ApiClient: @unchecked Sendable {
         let task = session.webSocketTask(with: k.url!)
         task.maximumMessageSize = 1 << 20
         return task
+    }
+
+    /// WebSocket für Ereignisse (nur IDs und Status, Plan 5.4). Jede Nachricht heißt: etwas hat sich geändert.
+    public func ereignisSocket(token: String) -> URLSessionWebSocketTask {
+        var k = URLComponents(url: basis.appendingPathComponent("ws/ereignisse"), resolvingAgainstBaseURL: false)!
+        k.scheme = basis.scheme == "https" ? "wss" : "ws"
+        k.queryItems = [URLQueryItem(name: "token", value: token)]
+        return session.webSocketTask(with: k.url!)
     }
 
     public func behandlung(_ id: String) async throws -> Behandlung { try await json("GET", "/behandlungen/\(id)") }

@@ -92,6 +92,7 @@ public final class AppZustand {
         guard let api, let kopplung, let schluessel = geraeteschluessel else { throw nichtGekoppelt }
         ich = try await api.anmeldenPIN(geraetId: kopplung.geraetId, kuerzel: kuerzel, pin: pin, geraet: schluessel)
         anmeldeHinweis = nil
+        angemeldetGeradeEben()
     }
 
     public func touchIDSchluessel(fuer kuerzel: String) -> TouchIDSchluessel? {
@@ -110,6 +111,7 @@ public final class AppZustand {
             throw ApiFehler(status: f.status, code: f.code, titel: "Touch ID passt nicht mehr. Bitte mit PIN anmelden und neu einrichten.")
         }
         anmeldeHinweis = nil
+        angemeldetGeradeEben()
     }
 
     // MARK: Touch ID einrichten (Mac)
@@ -175,6 +177,7 @@ public final class AppZustand {
     }
 
     public func abmelden() async {
+        ereignisseStoppen()
         touchIDAngebotSchliessen()
         await api?.abmelden()
         ich = nil
@@ -182,9 +185,76 @@ public final class AppZustand {
 
     private func sitzungAbgelaufen() {
         guard ich != nil else { return }
+        ereignisseStoppen()
         ich = nil
         api?.token = nil
         anmeldeHinweis = "Sitzung abgelaufen. Bitte neu anmelden."
+    }
+
+    // MARK: Ereignisse (WebSocket statt ständigem Nachfragen)
+
+    /// Zählt Ereignisse vom Server. Ansichten warten mit `warteAufAenderung` darauf und laden dann neu.
+    public private(set) var ereignisZaehler = 0
+    /// WebSocket steht: Ansichten fragen dann nur noch selten nach (Sicherheitsnetz).
+    public private(set) var ereignisseVerbunden = false
+    @ObservationIgnored private var ereignisTask: Task<Void, Never>?
+    /// Letzte Bedienung (App-Sperre am iPad)
+    public var letzteBedienung = Date()
+
+    private func angemeldetGeradeEben() {
+        letzteBedienung = Date()
+        ereignisseStarten()
+    }
+
+    func ereignisseStarten() {
+        ereignisTask?.cancel()
+        guard let api, let token = api.token else { return }
+        ereignisTask = Task { [weak self] in
+            var pause = 1.0
+            while !Task.isCancelled {
+                let ws = api.ereignisSocket(token: token)
+                ws.resume()
+                do {
+                    try await Self.ping(ws)
+                    self?.ereignisseVerbunden = true
+                    pause = 1
+                    while !Task.isCancelled {
+                        _ = try await ws.receive()
+                        self?.ereignisZaehler += 1
+                    }
+                } catch {}
+                ws.cancel(with: .goingAway, reason: nil)
+                self?.ereignisseVerbunden = false
+                try? await Task.sleep(for: .seconds(pause))
+                pause = min(pause * 2, 30)
+            }
+        }
+    }
+
+    private static func ping(_ ws: URLSessionWebSocketTask) async throws {
+        try await withCheckedThrowingContinuation { (c: CheckedContinuation<Void, Error>) in
+            ws.sendPing { fehler in
+                if let fehler { c.resume(throwing: fehler) } else { c.resume() }
+            }
+        }
+    }
+
+    func ereignisseStoppen() {
+        ereignisTask?.cancel()
+        ereignisTask = nil
+        ereignisseVerbunden = false
+    }
+
+    /// Wartet, bis ein Ereignis kommt, höchstens 60 s (mit WebSocket) bzw. `sonst` (ohne).
+    /// Für Schleifen, die eine Liste aktuell halten.
+    public func warteAufAenderung(sonst: Duration) async {
+        let start = ereignisZaehler
+        let frist = ContinuousClock.now + (ereignisseVerbunden ? .seconds(60) : sonst)
+        while !Task.isCancelled, ContinuousClock.now < frist, ereignisZaehler == start {
+            try? await Task.sleep(for: .milliseconds(400))
+        }
+        // Mehrere Ereignisse kurz hintereinander zusammenfassen
+        if ereignisZaehler != start { try? await Task.sleep(for: .milliseconds(300)) }
     }
 
     private var nichtGekoppelt: ApiFehler {

@@ -597,3 +597,48 @@ public enum JSONCoding {
         return e
     }
 }
+
+// MARK: - Zentrale: Leistungen, Lernen, Golden Set
+
+/// Eine Leistung aus einem freigegebenen Eintrag (`GET /leistungen`). Ohne Zitate und ohne Inhalte des Eintrags.
+public struct LeistungZeile: Codable, Identifiable, Hashable, Sendable {
+    public let id: String
+    public let behandlungId: String
+    public let position: String
+    public let anzahl: Int
+    public let zahnFdi: String?
+    /// `vorgeschlagen`, `bestaetigt`, `manuell` oder `gestrichen`
+    public let status: String
+    public let regelId: String?
+    public let freigegebenAm: String
+    public let patient: Aufgabe.PatientKurz
+    public let behandlerKuerzel: String
+
+    public var gestrichen: Bool { status == "gestrichen" }
+}
+
+/// Lern-Baustein (`GET /lernbausteine`): bisher nur Wörter für die Spracherkennung (Typ `vokabular`).
+/// Ein Wort wirkt erst, wenn eine Ärztin oder ein Arzt es übernommen hat.
+public struct Lernbaustein: Codable, Identifiable, Hashable, Sendable {
+    public let id: String
+    public let version: Int
+    public let typ: String
+    public let wort: String
+    /// `korrektur:N` (aus N Korrekturen vorgeschlagen) oder `manuell:<benutzer>`
+    public let herkunft: String
+    /// `vorgeschlagen`, `aktiv`, `abgelehnt` oder `abgeloest`
+    public let status: String
+    public let entschiedenAm: String?
+
+    /// Aus wie vielen Behandlungen der Vorschlag stammt (nur bei Vorschlägen aus Korrekturen).
+    public var korrekturen: Int? {
+        guard herkunft.hasPrefix("korrektur:") else { return nil }
+        return Int(herkunft.dropFirst("korrektur:".count))
+    }
+}
+
+/// Antwort auf `POST /test/behandlungen/{id}/golden`: wohin der Ordner geschrieben wurde.
+public struct GoldenErgebnis: Codable, Hashable, Sendable {
+    public let ordner: String
+    public let name: String
+}

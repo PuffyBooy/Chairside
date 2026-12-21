@@ -9,6 +9,7 @@ struct KalenderAnsicht: View {
     /// Zur Akte der Person springen
     let oeffneAkte: (String) -> Void
     @Environment(\.praxis) private var praxis
+    @Environment(AppZustand.self) private var zustand
     @State private var neuerTermin = false
     @State private var gewaehlt: TagesplanEintrag?
 
@@ -58,10 +59,10 @@ struct KalenderAnsicht: View {
         }
         .padding(28)
         .task(id: Zeit.isoTag(modell.tag)) {
-            // Alle 15 s auffrischen (Status der Behandlungen ändert sich); später Ereignisse statt Abfragen
+            // Bei jedem Ereignis vom Server neu laden (Termine, Status der Behandlungen), sonst alle 15 s
             while !Task.isCancelled {
                 await modell.laden()
-                try? await Task.sleep(for: .seconds(15))
+                await zustand.warteAufAenderung(sonst: .seconds(15))
             }
         }
         .sheet(isPresented: $neuerTermin) {

@@ -50,6 +50,8 @@ Jedes Szenario hat eine Checkliste der Fakten. Daraus entsteht später der `refe
 
 ## Danach (Alex, zu Hause)
 
+Einfacher, wenn der Server im Testmodus läuft: gleich mit iPad oder Raum-Mac aufnehmen, freigeben und im Eintrag **Ins Golden Set** klicken. Dann entfallen Schritt 1 und das Erzeugen des Rohtranskripts in Schritt 2; die Entwürfe liegen schon im Ordner (siehe [apps-start.md](apps-start.md#golden-set-mit-der-app-aufnehmen-testmodus)). Korrigieren muss man sie trotzdem von Hand.
+
 1. Dateien in `daten/golden-v1/r01/` usw. ablegen (siehe [eval/README.md](../eval/README.md)); bei interner Aufnahme mit `chairside kombiniere` zusammenlegen.
 2. Rohtranskript mit `uv run chairside transkribiere …` erzeugen und **von Hand korrigieren** → `referenz_arzt.txt`, `referenz_patient.txt`. Dialekt so schreiben, wie es Hochdeutsch gemeint ist („Sechsa“ → „Sechser“), Fachbegriffe korrekt. Das ist die mühsamste Arbeit: grob 30–45 min pro 15-min-Aufnahme (Schätzung).
 3. Für 5–10 Aufnahmen zusätzlich `referenz_eintrag.json` mit der Ärztin aus der Checkliste erstellen.

@@ -35,7 +35,9 @@ def _zeile(bid: str, version: int) -> str:
 
 
 def _lies(k: Kern, r: Any) -> dict[str, Any]:
-    inhalt = json.loads(k.ent_stamm("lernbaustein", "inhalt_enc", _zeile(r["id"], r["version"]), r["inhalt_enc"]) or "{}")
+    inhalt = json.loads(
+        k.ent_stamm("lernbaustein", "inhalt_enc", _zeile(r["id"], r["version"]), r["inhalt_enc"]) or "{}"
+    )
     return {
         "id": r["id"],
         "version": r["version"],

@@ -66,6 +66,9 @@ struct EinstellungenAnsicht: View {
                             LabeledContent("Praxis-CA", value: k.caSha256.map { String($0.prefix(16)) + "…" } ?? "keine (nur Entwicklung)")
                         }
                         LabeledContent("Geräteschlüssel", value: schluesselort(zustand.geraeteschluessel?.ort))
+                        if zustand.kopplung?.raumId != nil {
+                            MikrofonWahl()
+                        }
                         if let ich = zustand.ich {
                             LabeledContent("Touch ID für \(ich.anzeigename)") {
                                 HStack {

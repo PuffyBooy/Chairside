@@ -7,6 +7,7 @@ import SwiftUI
 struct RaumAnsicht: View {
     @Bindable var raum: RaumModell
     @Environment(\.praxis) private var praxis
+    @Environment(AppZustand.self) private var zustand
 
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
@@ -28,7 +29,7 @@ struct RaumAnsicht: View {
         .task {
             while !Task.isCancelled {
                 if case .plan = raum.schritt { await raum.laden() }
-                try? await Task.sleep(for: .seconds(15))
+                await zustand.warteAufAenderung(sonst: .seconds(15))
             }
         }
     }
@@ -193,8 +194,18 @@ private struct MacAufnahmeAnsicht: View {
                          uebersteuert: aufnahme.uebersteuert, mono: aufnahme.mono)
                 .frame(maxWidth: 520)
             if !aufnahme.eingang.isEmpty {
-                Text("Eingang: \(aufnahme.eingang). Anderes Mikrofon unter Systemeinstellungen › Ton › Eingabe.")
+                Text("Eingang: \(aufnahme.eingang). Anderes Mikrofon unter Einstellungen › Dieses Gerät.")
                     .font(.footnote).foregroundStyle(Farbe.textGedaempft)
+            }
+            if aufnahme.phase == .laeuft || aufnahme.phase == .pausiert {
+                Button {
+                    Task { await aufnahme.senderVertauschen() }
+                } label: {
+                    Label(aufnahme.senderVertauscht ? "Sender vertauscht: Sender 1 = Patient:in" : "Sender vertauscht?",
+                          systemImage: "arrow.left.arrow.right")
+                }
+                .buttonStyle(SekundaerKnopfStil())
+                .disabled(aufnahme.aktionLaeuft)
             }
             FehlerText(aufnahme.fehler)
             Spacer()

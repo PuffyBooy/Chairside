@@ -36,6 +36,17 @@ struct IPadAufnahmeAnsicht: View {
             if !aufnahme.eingang.isEmpty {
                 Text(aufnahme.eingang).font(.footnote).foregroundStyle(.secondary)
             }
+            if aufnahme.phase == .laeuft || aufnahme.phase == .pausiert {
+                Button {
+                    Task { await aufnahme.senderVertauschen() }
+                } label: {
+                    Label(aufnahme.senderVertauscht ? "Sender vertauscht: Sender 1 = Patient:in" : "Sender vertauscht?",
+                          systemImage: "arrow.left.arrow.right")
+                        .frame(minHeight: 44)
+                }
+                .buttonStyle(.bordered)
+                .disabled(aufnahme.aktionLaeuft)
+            }
             FehlerText(aufnahme.fehler)
 
             Spacer()

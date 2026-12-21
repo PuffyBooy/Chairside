@@ -1,6 +1,7 @@
 import ChairsideKern
 import Foundation
 import Observation
+import SwiftUI
 
 /// Räume, Personen und ob der Server im Testmodus läuft. Geteilt von Kalender, Patient:innen und Verwaltung.
 @MainActor
@@ -29,5 +30,17 @@ final class Stammdaten {
         benutzer = try await api.benutzer()
         testmodus = (try? await api.systemKurz())?.testmodus ?? false
         geladen = true
+    }
+}
+
+private struct TestmodusSchluessel: EnvironmentKey {
+    static let defaultValue = false
+}
+
+extension EnvironmentValues {
+    /// Server läuft im Testmodus: Knöpfe wie „Beispielgespräch“ und „Ins Golden Set“ zeigen
+    var testmodus: Bool {
+        get { self[TestmodusSchluessel.self] }
+        set { self[TestmodusSchluessel.self] = newValue }
     }
 }

@@ -58,9 +58,13 @@ enum Bereich: String, CaseIterable, Identifiable {
         let system = Gruppe(titel: "System", bereiche: admin ? [.raeume, .personen, .einstellungen] : [.einstellungen])
         guard ich?.siehtPatienten == true else { return [system] }
         let raum: [Bereich] = raumMac && ich?.darfBehandeln == true ? [.raum] : []
-        return [Gruppe(titel: "Praxisalltag", bereiche: raum + [.uebersicht, .kalender, .patienten, .freigaben, .aufgaben]),
-                Gruppe(titel: "Dokumentation", bereiche: [.eintraege, .leistungen, .lernen]),
-                system]
+        // Einträge: wer behandelt; Leistungen: Ärzt:innen und Verwaltung; Lernen: nur Ärzt:innen (Zustimmung)
+        var doku: [Bereich] = []
+        if ich?.darfBehandeln == true { doku.append(.eintraege) }
+        if ich?.istArzt == true || ich?.rollen.contains("verwaltung") == true { doku.append(.leistungen) }
+        if ich?.istArzt == true { doku.append(.lernen) }
+        let alltag = Gruppe(titel: "Praxisalltag", bereiche: raum + [.uebersicht, .kalender, .patienten, .freigaben, .aufgaben])
+        return doku.isEmpty ? [alltag, system] : [alltag, Gruppe(titel: "Dokumentation", bereiche: doku), system]
     }
 }
 
@@ -74,6 +78,11 @@ struct MacRahmen: View {
     @State private var kalender: KalenderModell?
     @State private var patienten: PatientenModell?
     @State private var verwaltung: VerwaltungModell?
+    @State private var stamm: Stammdaten?
+    @State private var uebersicht: KalenderModell?
+    @State private var eintraege: EintraegeModell?
+    @State private var leistungen: LeistungenModell?
+    @State private var lernen: LernenModell?
 
     var body: some View {
         HStack(spacing: 0) {
@@ -87,16 +96,25 @@ struct MacRahmen: View {
                 .padding(.vertical, 12)
                 .padding(.trailing, 12)
         }
+        .environment(\.testmodus, stamm?.testmodus ?? false)
         .onChange(of: zustand.ich) { _, neu in
             if let neu { raum?.ich = neu }
         }
         .task {
             guard let api = zustand.api, let ich = zustand.ich else { return }
             let stamm = Stammdaten(api: api)
+            self.stamm = stamm
             if ich.siehtPatienten {
                 kalender = KalenderModell(api: api, ich: ich, stamm: stamm)
                 patienten = PatientenModell(api: api, ich: ich, stamm: stamm)
+                uebersicht = KalenderModell(api: api, ich: ich, stamm: stamm)
+                bereich = .uebersicht
             }
+            if ich.darfBehandeln { eintraege = EintraegeModell(api: api, ich: ich, stamm: stamm) }
+            if ich.istArzt || ich.rollen.contains("verwaltung") { leistungen = LeistungenModell(api: api) }
+            if ich.istArzt { lernen = LernenModell(api: api) }
+            // Testmodus-Knöpfe (Beispielgespräch, Golden Set) brauchen den Stand vom Server
+            Task { try? await stamm.laden() }
             if ich.istAdmin {
                 verwaltung = VerwaltungModell(api: api, stamm: stamm, eigeneAdresse: zustand.kopplung?.server)
                 // Admin sieht keine Behandlungen: gleich in die Verwaltung
@@ -109,15 +127,15 @@ struct MacRahmen: View {
             }
         }
         .task {
-            // Liste alle 5 s auffrischen, solange jemand angemeldet ist (Zähler in der Seitenleiste).
-            // Später ersetzt durch Ereignisse über /ws/ereignisse.
+            // Liste aktuell halten (Zähler in der Seitenleiste): bei jedem Ereignis vom Server, sonst
+            // als Sicherheitsnetz jede Minute (ohne WebSocket alle 5 s).
             guard let api = zustand.api, let ich = zustand.ich, ich.siehtPatienten else { return }
             let modell = FreigabenModell(api: api, ich: ich)
             modell.praxis = zustand.praxis
             freigaben = modell
             while !Task.isCancelled {
                 await modell.laden()
-                try? await Task.sleep(for: .seconds(5))
+                await zustand.warteAufAenderung(sonst: .seconds(5))
             }
         }
         .task {
@@ -127,7 +145,7 @@ struct MacRahmen: View {
             aufgaben = modell
             while !Task.isCancelled {
                 await modell.laden()
-                try? await Task.sleep(for: .seconds(10))
+                await zustand.warteAufAenderung(sonst: .seconds(10))
             }
         }
     }
@@ -155,8 +173,17 @@ struct MacRahmen: View {
             if let verwaltung { RaeumeGeraeteAnsicht(modell: verwaltung) } else { Platzhalter(bereich: .raeume) }
         case .personen:
             if let verwaltung { PersonenAnsicht(modell: verwaltung) } else { Platzhalter(bereich: .personen) }
-        default:
-            Platzhalter(bereich: bereich)
+        case .uebersicht:
+            if let uebersicht, let ich = zustand.ich {
+                UebersichtAnsicht(kalender: uebersicht, freigaben: freigaben, aufgaben: aufgaben, ich: ich,
+                                  gehe: { bereich = $0 })
+            } else { Platzhalter(bereich: .uebersicht) }
+        case .eintraege:
+            if let eintraege { EintraegeAnsicht(modell: eintraege) } else { Platzhalter(bereich: .eintraege) }
+        case .leistungen:
+            if let leistungen { LeistungenAnsicht(modell: leistungen) } else { Platzhalter(bereich: .leistungen) }
+        case .lernen:
+            if let lernen { LernenAnsicht(modell: lernen) } else { Platzhalter(bereich: .lernen) }
         }
     }
 }
@@ -316,9 +343,9 @@ private struct Platzhalter: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 24) {
-            Seitenkopf(bereich: bereich, untertitel: "Kommt in einer der nächsten Etappen.") { EmptyView() }
+            Seitenkopf(bereich: bereich, untertitel: "Für deine Rolle nicht freigeschaltet.") { EmptyView() }
             ContentUnavailableView(bereich.titel, systemImage: bereich.symbol,
-                                   description: Text("Dieser Bereich ist noch nicht gebaut."))
+                                   description: Text("Diesen Bereich sehen nur bestimmte Rollen."))
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .padding(28)

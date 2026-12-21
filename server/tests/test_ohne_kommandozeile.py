@@ -158,3 +158,22 @@ def test_golden_export(praxis: Praxis) -> None:
     from chairside.eval.golden import lade_set
 
     assert [a.name for a in lade_set(ordner.parent)] == ["r01"]
+
+    # „Sender vertauscht“: im Golden Set steht die Ärztin trotzdem links
+    praxis.k.conn.execute("UPDATE behandlung SET kanal_belegung = ? WHERE id = ?",
+                          ('{"L": "patient", "R": "arzt"}', bid))  # fmt: skip
+    with TestClient(erzeuge_app(praxis.k, "ca", "https://test", testmodus=True)) as c:
+        praxis.mac.client = c
+        r2 = praxis.mac.post(f"/test/behandlungen/{bid}/golden", {})
+    zwei = ordner.parent / r2["name"]
+    assert r2["name"] == "r02"
+    with wave.open(str(ordner / "aufnahme.wav")) as w1, wave.open(str(zwei / "aufnahme.wav")) as w2:
+        f1, f2 = w1.readframes(w1.getnframes()), w2.readframes(w2.getnframes())
+    import numpy as np
+
+    s1 = np.frombuffer(f1, dtype="<i2").reshape(-1, 2)
+    s2 = np.frombuffer(f2, dtype="<i2").reshape(-1, 2)
+    assert (s2[:, 0] == s1[:, 1]).all() and (s2[:, 1] == s1[:, 0]).all()
+    lies = lambda o, n: (o / f"entwurf_referenz_{n}.txt").read_text(encoding="utf-8")  # noqa: E731
+    assert lies(zwei, "arzt") == lies(ordner, "patient") and lies(zwei, "patient") == lies(ordner, "arzt")
+    assert "kanaele_getauscht = true" in (zwei / "meta.toml").read_text(encoding="utf-8")

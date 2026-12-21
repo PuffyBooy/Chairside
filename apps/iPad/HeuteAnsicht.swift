@@ -39,6 +39,19 @@ struct HeuteAnsicht: View {
         .onChange(of: zustand.ich) { _, neu in
             if let neu { raum?.ich = neu }
         }
+        .background(BedienungsMelder { zustand.letzteBedienung = Date() })
+        .task {
+            // App-Sperre: nach 5 min ohne Berührung abmelden, nie während einer Aufnahme
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(10))
+                if raum?.nimmtAuf == true { zustand.letzteBedienung = Date() }
+                if Date().timeIntervalSince(zustand.letzteBedienung) > AppSperre.nachSekunden {
+                    await zustand.abmelden()
+                    zustand.anmeldeHinweis = "Gesperrt nach 5 Minuten ohne Bedienung."
+                    return
+                }
+            }
+        }
         .sheet(isPresented: $einstellungenOffen) {
             IPadEinstellungen().environment(zustand)
         }
@@ -46,10 +59,10 @@ struct HeuteAnsicht: View {
             guard let api = zustand.api, let ich = zustand.ich, let raumId = ich.raumId ?? zustand.kopplung?.raumId else { return }
             let r = RaumModell(api: api, ich: ich, raumId: raumId, praxis: zustand.praxis)
             raum = r
-            // Tagesplan alle 15 s auffrischen. Später ersetzt durch Ereignisse über /ws/ereignisse.
+            // Tagesplan bei jedem Ereignis vom Server neu laden (sonst alle 15 s)
             while !Task.isCancelled {
                 if case .plan = r.schritt { await r.laden() }
-                try? await Task.sleep(for: .seconds(15))
+                await zustand.warteAufAenderung(sonst: .seconds(15))
             }
         }
     }
@@ -226,8 +239,13 @@ struct IPadEinstellungen: View {
                         Text("Gilt für dich auf allen Geräten der Praxis. Rückfragen kannst du in beiden Fällen auch später beantworten.")
                     }
                     if let fehler { Section { FehlerText(fehler) } }
-                } else {
-                    Text("Für Assistenz gibt es hier keine Einstellungen.").foregroundStyle(.secondary)
+                }
+                Section {
+                    MikrofonWahl()
+                } header: {
+                    Text("Dieses iPad")
+                } footer: {
+                    Text("Für das DJI Mic 2 den Empfänger anstecken und hier wählen. Stereo: Sender 1 an die Ärztin / den Arzt, Sender 2 an die Patient:in. Das iPad sperrt sich nach 5 Minuten ohne Bedienung, außer während einer Aufnahme.")
                 }
             }
             .navigationTitle("Einstellungen")
