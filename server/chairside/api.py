@@ -32,7 +32,7 @@ from fastapi import (
 from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, Field
 
-from chairside import __version__, audit, aufgaben, auth, behandlung, live, stammdaten
+from chairside import __version__, audit, aufgaben, auth, behandlung, leistungsliste, lernen, live, stammdaten
 from chairside.auth import Sitzung
 from chairside.db import Transaktion
 from chairside.fehler import Problem, nicht_gefunden, rolle_fehlt
@@ -137,6 +137,20 @@ class BehandlungAnfrage(BaseModel):
 class BeispielAnfrage(BaseModel):
     termin_id: str
     beispiel: str = Field(default="rollenspiel-01", pattern=r"^rollenspiel-\d{2}$")
+
+
+class BausteinAnfrage(BaseModel):
+    typ: str = "vokabular"
+    wort: str
+
+
+class EntscheidungAnfrage(BaseModel):
+    aktion: str = Field(description="uebernehmen | ablehnen | entfernen")
+
+
+class GoldenAnfrage(BaseModel):
+    szenario: int | None = Field(default=None, ge=1, le=99)
+    notizen: str = Field(default="", max_length=500)
 
 
 class GrundAnfrage(BaseModel):
@@ -524,6 +538,26 @@ def erzeuge_app(
     def aufgabe_erledigt(aid: str, a: AufgabeAnfrage, kk: K, s: S) -> dict[str, Any]:
         return aufgaben.setzen(kk, s, aid, a.erledigt)
 
+    # ── Leistungen freigegebener Einträge (nur Liste, Abrechnung macht die Ordinationssoftware) ──
+    @app.get(PREFIX + "/leistungen", tags=["Zentrale"])
+    def leistungen_liste(kk: K, s: S, von: date, bis: date) -> list[dict[str, Any]]:
+        return leistungsliste.liste(kk, s, von, bis)
+
+    # ── Lernen nur mit Zustimmung (Plan 7.5) ─────────────────────────────
+    @app.get(PREFIX + "/lernbausteine", tags=["Lernen"])
+    def lernbausteine(kk: K, s: S, status: str | None = None) -> list[dict[str, Any]]:
+        """Bausteine (neueste Version). Rechnet vorher neue Vorschläge aus den Korrekturen."""
+        return lernen.liste(kk, s, status)
+
+    @app.post(PREFIX + "/lernbausteine", tags=["Lernen"])
+    def baustein_anlegen(a: BausteinAnfrage, kk: K, s: S) -> dict[str, Any]:
+        """Wort direkt eintragen (Ärzt:in). Wirkt sofort, das Eintragen gilt als Zustimmung."""
+        return lernen.anlegen(kk, s, a.typ, a.wort)
+
+    @app.post(PREFIX + "/lernbausteine/{lid}/entscheiden", tags=["Lernen"])
+    def baustein_entscheiden(lid: str, a: EntscheidungAnfrage, kk: K, s: S) -> dict[str, Any]:
+        return lernen.entscheiden(kk, s, lid, a.aktion)
+
     # ── Behandlung ───────────────────────────────────────────────────────
     @app.post(PREFIX + "/behandlungen", tags=["Behandlung"])
     def behandlung_anlegen(a: BehandlungAnfrage, kk: K, s: S) -> dict[str, Any]:
@@ -535,6 +569,16 @@ def erzeuge_app(
                      behandler: str | None = None, patient: str | None = None) -> list[dict[str, Any]]:  # fmt: skip
         """`patient` filtert auf eine Person (Akte in der Zentrale)."""
         return behandlung.liste(kk, s, status, datum, behandler, patient)
+
+    @app.post(PREFIX + "/test/behandlungen/{bid}/golden", tags=["Testmodus"])
+    def golden(bid: str, a: GoldenAnfrage, kk: K, s: S) -> dict[str, Any]:
+        """Nur im Testmodus: aufgenommenes Rollenspiel samt freigegebenem Eintrag als Golden-Set-Ordner unter
+        `daten/golden-v1/` ablegen (eval/README.md). Nur die behandelnde Ärztin, vor „Eingefügt“."""
+        if not testmodus:
+            raise nicht_gefunden("Testmodus")
+        from chairside.golden_export import exportieren
+
+        return exportieren(kk, s, bid, a.szenario, a.notizen)
 
     @app.post(PREFIX + "/test/beispielgespraech", tags=["Testmodus"])
     def beispielgespraech(a: BeispielAnfrage, kk: K, s: S) -> dict[str, Any]:
@@ -762,7 +806,10 @@ def erzeuge_app(
         except Problem:
             await ws.close(code=4401)
             return
-        ziele = [f"benutzer:{s.benutzer_id}"] + ([f"raum:{s.raum_id}"] if s.raum_id else ["zentrale"])
+        # Macs (auch der Raum-Mac) zeigen Zentrale-Bereiche und hören deshalb immer „zentrale“ mit
+        ziele = [f"benutzer:{s.benutzer_id}"] + ([f"raum:{s.raum_id}"] if s.raum_id else [])
+        if s.geraet_typ != "ipad":
+            ziele.append("zentrale")
 
         def neue_ereignisse(ab: int) -> list[Any]:
             # Im Thread, nie in der Ereignisschleife: Sonst blockiert sie, während eine Anfrage die Sperre hält

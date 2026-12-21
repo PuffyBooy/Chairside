@@ -47,6 +47,7 @@ class AsrLive:
         self._asr: Spracherkennung | None = None
         self._vad: Vad | None = None
         self._kontext: dict[tuple[str, int], str] = {}
+        self._glossare: dict[str, list[str]] = {}
         self._letzte_ueberwachung = 0.0
         self._warten_bis: dict[str, float] = {}  # nach Fehlern: Wartezeit pro Behandlung
 
@@ -61,6 +62,14 @@ class AsrLive:
         if self._vad is None:
             self._vad = erzeuge_vad(self.k.e.vad)
         return self._vad
+
+    def _glossar(self, k: Kern, bid: str) -> list[str]:
+        """Glossar mit aktiven Vokabel-Bausteinen, einmal pro Aufnahme gelesen."""
+        if bid not in self._glossare:
+            from chairside.lernen import einstellungen_mit_bausteinen
+
+            self._glossare[bid] = einstellungen_mit_bausteinen(k)[0].glossar
+        return self._glossare[bid]
 
     def ein_schritt(self) -> bool:
         """Ein Durchgang über alle laufenden Aufnahmen. True, wenn etwas transkribiert wurde."""
@@ -157,7 +166,7 @@ class AsrLive:
         for i, ka in enumerate(fertig, start=nr0 + 1):
             a, e_ = int(ka.start * RATE), int(ka.ende * RATE)
             signal = audio.kanal(ka.kanal_index)[a:e_]
-            ktx = _kontext(k.e.glossar, self._kontext.get((bid, ka.kanal_index), ""))
+            ktx = _kontext(self._glossar(k, bid), self._kontext.get((bid, ka.kanal_index), ""))
             erg = self.asr.transkribiere(signal, RATE, ktx, None)
             if erg.sprache not in k.e.asr.erlaubte_sprachen:
                 erg = self.asr.transkribiere(signal, RATE, ktx, k.e.asr.standard_sprache)
@@ -198,6 +207,7 @@ class AsrLive:
                                eindeutig=f"verarbeiten:{bid}", max_versuche=3)  # fmt: skip
                 for kanal in (0, 1):
                     self._kontext.pop((bid, kanal), None)
+                self._glossare.pop(bid, None)
         log.info("asr_schritt", extra={"behandlung_id": bid, "anzahl": len(neue), "status": b["status"]})
         return bool(neue) or final or neu_bis > von
 

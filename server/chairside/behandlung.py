@@ -324,8 +324,11 @@ def verarbeite(k: Kern, bid: str, art: str) -> None:
             wechsel(k.conn, k.uhr, bid, "extraktion", "system:worker")
         if art != "live":
             k.conn.execute("UPDATE behandlung SET dauer_ms = ? WHERE id = ?", (int(t.dauer_s * 1000), bid))
+    from chairside.lernen import einstellungen_mit_bausteinen
+
     llm = k.llm_fabrik()
-    d = verarbeite_transkript(t, llm, k.e, k.regel_ordner)
+    e, bausteine = einstellungen_mit_bausteinen(k)
+    d = verarbeite_transkript(t, llm, e, k.regel_ordner)
     modelle.update({"llm": llm.name, "schema": "eintrag-1.1"})
     with Transaktion(k.conn):
         if _b(k, bid)["status"] != "extraktion":  # inzwischen abgebrochen
@@ -344,8 +347,8 @@ def verarbeite(k: Kern, bid: str, art: str) -> None:
                  k.ver(bid, "rueckfrage", "vorschlaege_enc", rid, r.knoepfe)),
             )  # fmt: skip
         k.conn.execute(
-            "UPDATE behandlung SET modellversionen = ?, pruef_hinweis = ? WHERE id = ?",
-            (json.dumps(modelle), d.pruefung.hinweis or None, bid),
+            "UPDATE behandlung SET modellversionen = ?, bausteinversionen = ?, pruef_hinweis = ? WHERE id = ?",
+            (json.dumps(modelle), json.dumps(bausteine), d.pruefung.hinweis or None, bid),
         )
         wechsel(k.conn, k.uhr, bid, "pruefung", "system:worker")
         wechsel(k.conn, k.uhr, bid, "rueckfragen" if d.pruefung.rueckfragen else "bereit", "system:worker")
