@@ -208,7 +208,7 @@ def status(k: Kern, s: Sitzung, bid: str) -> dict[str, Any]:
     return {
         "id": b["id"], "status": b["status"], "status_seit": b["status_seit"], "version": b["version"],
         "patient_id": b["patient_id"], "raum_id": b["raum_id"], "behandler_id": b["behandler_id"],
-        "termin_id": b["termin_id"], "dauer_ms": b["dauer_ms"], "offene_rueckfragen": _offene_rueckfragen(k, bid),
+        "termin_id": b["termin_id"], "erstellt_am": b["erstellt_am"], "dauer_ms": b["dauer_ms"], "offene_rueckfragen": _offene_rueckfragen(k, bid),
         "hinweis": b["pruef_hinweis"], "audio_geloescht": b["audio_geloescht_am"] is not None,
         "inhalte_geloescht": b["inhalte_geloescht_am"] is not None,
         "unterbrochen": b["unterbrochen_seit"] is not None, "fehlende_bloecke": b["fehlende_bloecke"],
@@ -224,8 +224,9 @@ def _aufgenommen_s(k: Kern, bid: str) -> float:
 
 
 def liste(
-    k: Kern, s: Sitzung, status_filter: str | None, datum: str | None, behandler: str | None
-) -> list[dict[str, Any]]:
+    k: Kern, s: Sitzung, status_filter: str | None, datum: str | None, behandler: str | None,
+    patient: str | None = None,
+) -> list[dict[str, Any]]:  # fmt: skip
     if not s.hat("arzt", "assistenz", "verwaltung"):
         raise rolle_fehlt()
     sql, args = "SELECT id FROM behandlung WHERE 1=1", []
@@ -238,6 +239,9 @@ def liste(
     if behandler:
         sql += " AND behandler_id = ?"
         args.append(behandler)
+    if patient:
+        sql += " AND patient_id = ?"
+        args.append(patient)
     if s.geraet_typ == "ipad":
         sql += " AND raum_id = ?"
         args.append(s.raum_id or "")

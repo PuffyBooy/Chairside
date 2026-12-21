@@ -201,6 +201,95 @@ public final class ApiClient: @unchecked Sendable {
         try await json("GET", "/raeume/\(raumId)/tagesplan", abfrage: datum.map { ["datum": $0] } ?? [:])
     }
 
+    public func systemKurz() async throws -> SystemKurz { try await json("GET", "/system/status") }
+
+    // MARK: Patient:innen, Einwilligung, Kalender (Ärzt:innen, Assistenz, Verwaltung)
+
+    /// Suche nach Name oder externer ID (höchstens 50 Treffer). Leer = die ersten 50.
+    public func patienten(suche: String = "") async throws -> [Patient] {
+        try await json("GET", "/patienten", abfrage: suche.isEmpty ? [:] : ["suche": suche])
+    }
+
+    public func patientAnlegen(externeId: String, anzeigename: String, geburtsjahr: Int?) async throws -> Patient {
+        struct A: Encodable { let externeId, anzeigename: String; let geburtsjahr: Int? }
+        return try await json("POST", "/patienten", body: A(externeId: externeId, anzeigename: anzeigename, geburtsjahr: geburtsjahr))
+    }
+
+    /// Einwilligung zur Aufnahme erfassen. `umfang` braucht mindestens `aufnahme`.
+    public func einwilligungErfassen(patient: String, umfang: [String: Bool], form: EinwilligungsForm) async throws {
+        struct A: Encodable { let umfang: [String: Bool]; let form: String }
+        _ = try await roh("POST", "/patienten/\(patient)/einwilligungen",
+                          body: try JSONCoding.encoder.encode(A(umfang: umfang, form: form.rawValue)))
+    }
+
+    /// Widerruf: Der Server bricht alle nicht freigegebenen Behandlungen der Person ab und löscht deren Audio.
+    public func einwilligungWiderrufen(_ id: String) async throws {
+        _ = try await roh("POST", "/einwilligungen/\(id)/widerruf")
+    }
+
+    public func terminAnlegen(patient: String, raum: String, behandler: String, beginn: Date, ende: Date,
+                              titel: String?) async throws -> String {
+        struct A: Encodable { let patientId, raumId, behandlerId, beginn, ende: String; let titel: String? }
+        struct Id: Decodable { let id: String }
+        let a = A(patientId: patient, raumId: raum, behandlerId: behandler,
+                  beginn: Zeit.iso(beginn), ende: Zeit.iso(ende), titel: titel)
+        let antwort: Id = try await json("POST", "/termine", body: a)
+        return antwort.id
+    }
+
+    public func terminStornieren(_ id: String) async throws {
+        _ = try await roh("POST", "/termine/\(id)/stornieren")
+    }
+
+    /// Behandlungen einer Person (Akte), neueste zuerst.
+    public func behandlungen(patient: String) async throws -> [Behandlung] {
+        try await json("GET", "/behandlungen", abfrage: ["patient": patient])
+    }
+
+    /// Nur im Testmodus: Behandlung zum Termin anlegen und ein Beispiel-Transkript statt einer Aufnahme einspielen.
+    public func beispielgespraech(termin: String) async throws -> Behandlung {
+        struct A: Encodable { let terminId: String }
+        return try await json("POST", "/test/beispielgespraech", body: A(terminId: termin))
+    }
+
+    // MARK: Verwaltung (Admin)
+
+    public func raumAnlegen(name: String) async throws -> Raum {
+        struct A: Encodable { let name: String }
+        return try await json("POST", "/raeume", body: A(name: name))
+    }
+
+    public func benutzerAnlegen(anzeigename: String, kuerzel: String, rollen: [String], pin: String) async throws {
+        struct A: Encodable { let anzeigename, kuerzel: String; let rollen: [String]; let pin: String }
+        _ = try await roh("POST", "/benutzer", body: try JSONCoding.encoder.encode(
+            A(anzeigename: anzeigename, kuerzel: kuerzel, rollen: rollen, pin: pin)))
+    }
+
+    public func pinZuruecksetzen(benutzer: String, pin: String) async throws {
+        struct A: Encodable { let pin: String }
+        _ = try await roh("POST", "/benutzer/\(benutzer)/pin-zuruecksetzen", body: try JSONCoding.encoder.encode(A(pin: pin)))
+    }
+
+    public func entsperren(benutzer: String) async throws {
+        _ = try await roh("POST", "/benutzer/\(benutzer)/entsperren")
+    }
+
+    public func deaktivieren(benutzer: String) async throws {
+        _ = try await roh("POST", "/benutzer/\(benutzer)/deaktivieren")
+    }
+
+    public func geraete() async throws -> [Geraet] { try await json("GET", "/geraete") }
+
+    /// Einmal-Code zum Koppeln (gilt einige Minuten). `typ`: `ipad` (braucht Raum) oder `mac` (mit Raum = iMac im Raum).
+    public func kopplungscode(typ: String, name: String, raum: String?) async throws -> Kopplungscode {
+        struct A: Encodable { let typ, name: String; let raumId: String? }
+        return try await json("POST", "/geraete/kopplungscode", body: A(typ: typ, name: name, raumId: raum))
+    }
+
+    public func geraetWiderrufen(_ id: String) async throws {
+        _ = try await roh("POST", "/geraete/\(id)/widerrufen")
+    }
+
     // MARK: Aufgaben für die Assistenz (entstehen bei der Freigabe)
 
     /// Offene (Standard) oder erledigte Aufgaben.

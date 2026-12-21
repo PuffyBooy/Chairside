@@ -171,6 +171,28 @@ final class ModelleTests: XCTestCase {
         XCTAssertNil(KopplungsDaten.ausQR("kein json"))
     }
 
+    func testKopplungscodeJSON() throws {
+        let antwort = #"{"code": "ABCDEFGHJK", "laeuft_ab": "2026-12-21T08:40:00.000Z", "qr": {"server": "https://mac.local:8443", "code": "ABCDEFGHJK", "ca_sha256": "ab12"}}"#
+        let k = try JSONCoding.decoder.decode(Kopplungscode.self, from: Data(antwort.utf8))
+        XCTAssertEqual(KopplungsDaten.ausQR(k.json()), KopplungsDaten(server: "https://mac.local:8443", code: "ABCDEFGHJK", caSha256: "ab12"))
+        XCTAssertEqual(KopplungsDaten.ausQR(k.json(server: "https://localhost:8443"))?.server, "https://localhost:8443")
+    }
+
+    func testZeitFuerApi() {
+        // 21.12.2026 23:30 in Wien = 22:30 UTC: Kalendertag bleibt der 21.
+        let d = Zeit.lies("2026-12-21T22:30:00Z")!
+        XCTAssertEqual(Zeit.isoTag(d), "2026-12-21")
+        XCTAssertEqual(Zeit.iso(d), "2026-12-21T22:30:00Z")
+        XCTAssertEqual(Zeit.uhrzeit(Zeit.naechsteViertelstunde(Zeit.lies("2026-12-21T08:31:20Z")!)), "09:45")
+        XCTAssertEqual(Zeit.uhrzeit(Zeit.naechsteViertelstunde(Zeit.lies("2026-12-21T08:45:00Z")!)), "09:45")
+        XCTAssertEqual(Zeit.isoTag(Zeit.tag(d, plus: 1)), "2026-12-22")
+    }
+
+    func testBehandlungOhneErstelltAm() throws {
+        let alt = #"{"id": "B", "status": "bereit", "status_seit": "x", "version": 1, "patient_id": "P", "raum_id": "R", "behandler_id": "A", "offene_rueckfragen": 0, "audio_geloescht": false, "inhalte_geloescht": false}"#
+        XCTAssertNil(try JSONCoding.decoder.decode(Behandlung.self, from: Data(alt.utf8)).erstelltAm)
+    }
+
     func testProblemJSON() {
         let daten = Data(#"{"type": "x", "title": "Bitte neu anmelden", "status": 401, "code": "nicht_angemeldet"}"#.utf8)
         let f = ApiFehler.aus(status: 401, daten: daten)

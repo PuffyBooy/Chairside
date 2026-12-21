@@ -2062,6 +2062,7 @@
           "Behandlung"
         ],
         "summary": "Behandlungen",
+        "description": "`patient` filtert auf eine Person (Akte in der Zentrale).",
         "operationId": "behandlungen_api_v1_behandlungen_get",
         "parameters": [
           {
@@ -2113,6 +2114,22 @@
             }
           },
           {
+            "name": "patient",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Patient"
+            }
+          },
+          {
             "name": "authorization",
             "in": "header",
             "required": false,
@@ -2141,6 +2158,68 @@
                     "additionalProperties": true
                   },
                   "title": "Response Behandlungen Api V1 Behandlungen Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/test/beispielgespraech": {
+      "post": {
+        "tags": [
+          "Testmodus"
+        ],
+        "summary": "Beispielgespraech",
+        "description": "Nur im Testmodus: Behandlung zum Termin anlegen und ein Beispiel-Transkript (Rollenspiel, nur\nPlatzhalter) statt einer Aufnahme einspielen. Danach läuft derselbe Weg wie nach einer echten Aufnahme.",
+        "operationId": "beispielgespraech_api_v1_test_beispielgespraech_post",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BeispielAnfrage"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Beispielgespraech Api V1 Test Beispielgespraech Post"
                 }
               }
             }
@@ -3405,6 +3484,25 @@
         },
         "type": "object",
         "title": "BehandlungAnfrage"
+      },
+      "BeispielAnfrage": {
+        "properties": {
+          "termin_id": {
+            "type": "string",
+            "title": "Termin Id"
+          },
+          "beispiel": {
+            "type": "string",
+            "pattern": "^rollenspiel-\\d{2}$",
+            "title": "Beispiel",
+            "default": "rollenspiel-01"
+          }
+        },
+        "type": "object",
+        "required": [
+          "termin_id"
+        ],
+        "title": "BeispielAnfrage"
       },
       "BenutzerAnfrage": {
         "properties": {

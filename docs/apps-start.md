@@ -8,7 +8,10 @@ Stand: 6. Dezember 2026. Native SwiftUI-Apps für Mac (Zentrale, Stil „Klar“
 - **Kopplung**: Server-Adresse, Kopplungscode und Fingerabdruck der Praxis-CA eingeben (oder das QR-JSON einfügen). Das Gerät erzeugt seinen Schlüssel im Secure Enclave, wenn möglich, sonst im Schlüsselbund.
 - **Zertifikat gepinnt**: Die App akzeptiert nur Server-Zertifikate, die von der Praxis-CA mit diesem Fingerabdruck stammen. Dafür schickt der Server jetzt Zertifikat und CA zusammen (siehe unten).
 - **Anmeldung**: Personenkacheln und PIN (6 Stellen). Am Mac nach der ersten PIN-Anmeldung das Angebot, Touch ID einzurichten; danach Anmeldung mit dem Finger.
-- **Mac, Seitenleiste** mit allen Bereichen aus DESIGN.md. Gebaut sind **Freigaben**, **Aufgaben** und **Einstellungen**, der Rest zeigt „noch nicht gebaut“.
+- **Mac, Seitenleiste** mit den Bereichen aus DESIGN.md, je nach Rolle: Admin sieht nur **Räume & Geräte**, **Personen** und **Einstellungen**; Ärzt:innen, Assistenz und Verwaltung sehen den Praxisalltag. Gebaut sind **Kalender**, **Patient:innen**, **Freigaben**, **Aufgaben**, **Einstellungen** und für Admin die Verwaltung. Übersicht, Einträge, Leistungen und Lernen zeigen noch „noch nicht gebaut“.
+- **Mac, Kalender** (21.12.): ein Tag, eine Spalte pro Raum, Tag vor/zurück. Jeder Termin mit Zeit, Person, Art, Kürzel und Status (Geplant, Einwilligung fehlt, Aufnahme, Rückfragen, Freigegeben …). **Neuer Termin**: Person suchen oder gleich neu anlegen (mit Einwilligung), Raum, Behandler:in, Beginn („Jetzt“-Knopf), Dauer, Art. Termin anklicken: Angaben, „Letztes Mal“, **Zur Akte**, **Stornieren**. Im Testmodus zusätzlich **Beispielgespräch einspielen** (siehe unten).
+- **Mac, Patient:innen** (21.12.): Suche nach Name oder Nummer, **Neue Patient:in**, Akte mit Einwilligung (erfassen mit Form und Umfang, widerrufen mit Warnung: bricht nicht freigegebene Behandlungen ab), „Letztes Mal“ und allen Behandlungen der Person. Eine Behandlung öffnet den Eintrag als Blatt (prüfen, freigeben wie unter Freigaben). Die Verwaltung sieht nur Stammdaten und Einwilligung.
+- **Mac, Verwaltung (Admin)** (21.12.): **Räume & Geräte**: Räume anlegen, gekoppelte Geräte mit „zuletzt gesehen“, Gerät widerrufen, **Gerät koppeln** (iPad im Raum, iMac im Raum, Mac Zentrale) mit QR-Code, Code und Knopf „Kopplungstext kopieren“; dazu „Für den Simulator auf diesem Mac kopieren“ mit der Adresse, unter der der Mac selbst den Server erreicht. **Personen**: anlegen (Name, Kürzel, Rolle, auf Wunsch zusätzlich Admin, PIN), PIN zurücksetzen, entsperren, deaktivieren. Damit braucht es `kopplungscode` und Co. im Terminal nicht mehr.
 - **Mac, Freigaben**: Filter (Offen, Mit Rückfrage, Heute freigegeben), Liste, Eintrag mit Rückfragen als gelber Block mit Zitat und Zeitstempel, Antwortknöpfe, Felder mit Zitat darunter, Stelle nachhören (nur Ärzt:in), Leistungen streichen, Freigabe mit Touch ID oder PIN, Kartei-Text kopieren, „Eingefügt“ bestätigen (danach löscht der Server das Audio).
 - **Regeln, wie besprochen**: Nur die behandelnde Ärztin / der behandelnde Arzt beantwortet Rückfragen und gibt frei, keine Vertretung. Assistenz sieht den Entwurf, aber kein Transkript, und kann nach der Freigabe kopieren und bestätigen. Der Server erzwingt das ohnehin, die App zeigt es nur an.
 - **Raumgeräte (Etappe 2)**: Jeder Behandlungsraum hat entweder ein iPad oder einen iMac, nie beides. Beide können dasselbe: Tagesplan des Raums, Aufnahme, Rückfragen beantworten, Text bearbeiten, Leistungen streichen, freigeben.
@@ -26,7 +29,7 @@ Stand: 6. Dezember 2026. Native SwiftUI-Apps für Mac (Zentrale, Stil „Klar“
 
 ## Was noch fehlt (nächste Etappen)
 
-- **Mac: Kalender** (manuelle Termine, Räume als Spalten), **Patientenakte**, Patient:innen anlegen, Einwilligung erfassen.
+- **Mac: Übersicht, Einträge, Leistungen, Lernen**. Kalender-Wochenansicht, Termine verschieben.
 - **Mikrofon wählen** in der App (jetzt: das Standard-Eingabegerät des Systems) und „Sender vertauscht“ (`PUT …/kanaele`).
 - **App-Sperre**: Der Tagesplan fragt alle 15 s beim Server nach, das hält die PIN-Sitzung offen. Das iPad sperrt sich also nicht von selbst nach 15 min. Braucht eine eigene Sperre in der App (z. B. nach 5 min ohne Berührung, außer während der Aufnahme).
 - **Praxis-Darstellung vom Server**: Es gibt noch keinen Endpunkt dafür. Bis dahin stellt man Name, Ort und Farbe an jedem Mac in den Einstellungen ein; das iPad zeigt die Standardfarbe.
@@ -45,9 +48,9 @@ bash apps/oeffnen.sh
 
 `oeffnen.sh` installiert beim ersten Mal [XcodeGen](https://github.com/yonaskolb/XcodeGen) über Homebrew, erzeugt `apps/Chairside.xcodeproj` aus `apps/project.yml` und öffnet Xcode. Das Projekt selbst liegt nicht im Repo; nach einem `git pull` einfach wieder `bash apps/oeffnen.sh`.
 
-## Schnellstart: Testmodus (ein Befehl)
+## Schnellstart: Testmodus (Doppelklick)
 
-Zum Ausprobieren am eigenen Mac reicht ein Terminal:
+Im Finder `Chairside/scripts/Chairside-Testmodus.command` doppelklicken (beim ersten Mal: Rechtsklick → Öffnen, weil macOS Skripte aus dem Internet erst nachfragt). Es öffnet sich ein Terminal-Fenster mit dem Server; offen lassen, solange getestet wird. Gleichwertig im Terminal:
 
 ```bash
 cd ~/Entwicklung/Chairside/server
@@ -58,6 +61,12 @@ Das macht alles auf einmal: eigener Datenordner `../daten/testmodus` (getrennt v
 
 - Jeder Neustart legt weitere freie Termine an. Gekoppelt bleibt die App.
 - `--neu` löscht den Testmodus-Ordner und fängt von vorne an (dann in der App „Gerät entkoppeln“ und neu koppeln).
+
+Danach geht alles in der Mac-App, ohne Terminal:
+
+- **Als `ADMIN`** anmelden: unter **Räume & Geräte** Räume anlegen und das iPad koppeln („Gerät koppeln“ → iPad im Raum → „Code erzeugen“). Für den iPad-Simulator auf demselben Mac „Für den Simulator auf diesem Mac kopieren“ und in der iPad-App ins Feld „Server-Adresse“ einfügen. Für ein echtes iPad den Kopplungstext (oder später den QR-Code) nehmen. Unter **Personen** weitere Ärzt:innen oder Assistenz anlegen.
+- **Als `DR-A` oder `AS-B`**: unter **Patient:innen** Platzhalter-Personen mit Einwilligung anlegen, im **Kalender** Termine („Jetzt“ für eine Aufnahme gleich danach).
+- **Ohne Mikro**: im Kalender einen Termin mit Einwilligung anklicken, **Beispielgespräch einspielen**. Der Server nimmt dann ein Rollenspiel-Transkript aus `beispiele/` statt einer Aufnahme; Entwurf und Rückfragen entstehen wie nach einer echten Aufnahme (braucht also das lokale LLM). Danach unter **Freigaben** prüfen und freigeben. Den Knopf gibt es nur, wenn der Server im Testmodus läuft (`POST /test/beispielgespraech`, sonst 404).
 - War die App vorher mit einem anderen Datenordner gekoppelt: in den Einstellungen „Gerät entkoppeln“.
 
 Die einzelnen Schritte unten braucht man nur noch für den echten Server.

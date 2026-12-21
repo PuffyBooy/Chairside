@@ -77,4 +77,44 @@ public enum Zeit {
         guard let ms, ms > 0 else { return nil }
         return "\(max(1, Int((Double(ms) / 60_000).rounded()))) Min."
     }
+
+    /// Zeitpunkt für die API: ISO 8601 in UTC („2026-12-21T08:30:00Z“).
+    public static func iso(_ d: Date) -> String {
+        let f = ISO8601DateFormatter()
+        f.formatOptions = [.withInternetDateTime]
+        return f.string(from: d)
+    }
+
+    /// Kalendertag in Wiener Zeit für die API: „2026-12-21“.
+    public static func isoTag(_ d: Date) -> String {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.timeZone = wien
+        f.dateFormat = "yyyy-MM-dd"
+        return f.string(from: d)
+    }
+
+    /// „Montag, 21. Dezember 2026“
+    public static func langesDatum(_ d: Date) -> String {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "de_AT")
+        f.timeZone = wien
+        f.dateFormat = "EEEE, d. MMMM yyyy"
+        return f.string(from: d)
+    }
+
+    /// Anderer Tag (`tage` vor oder zurück), in Wiener Zeit gerechnet.
+    public static func tag(_ d: Date, plus tage: Int) -> Date {
+        kalender.date(byAdding: .day, value: tage, to: d) ?? d
+    }
+
+    /// Nächste volle Viertelstunde ab `d` (auf `d` selbst, wenn es schon passt).
+    public static func naechsteViertelstunde(_ d: Date) -> Date {
+        let k = kalender
+        let minute = k.component(.minute, from: d)
+        let rest = (15 - minute % 15) % 15
+        // Wien hat volle Stunden Versatz zu UTC: auf die Minute abrunden geht über die Referenzzeit
+        let ohneSekunden = Date(timeIntervalSinceReferenceDate: (d.timeIntervalSinceReferenceDate / 60).rounded(.down) * 60)
+        return k.date(byAdding: .minute, value: rest, to: ohneSekunden) ?? d
+    }
 }

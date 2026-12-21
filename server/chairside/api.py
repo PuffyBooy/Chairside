@@ -134,6 +134,11 @@ class BehandlungAnfrage(BaseModel):
     raum_id: str | None = None
 
 
+class BeispielAnfrage(BaseModel):
+    termin_id: str
+    beispiel: str = Field(default="rollenspiel-01", pattern=r"^rollenspiel-\d{2}$")
+
+
 class GrundAnfrage(BaseModel):
     grund: str
 
@@ -165,7 +170,10 @@ class FreigabeAnfrage(BaseModel):
 
 
 # ── App ──────────────────────────────────────────────────────────────────
-def erzeuge_app(k: Kern, ca_fingerabdruck: str | None = None, server_adresse: str | None = None) -> FastAPI:
+def erzeuge_app(
+    k: Kern, ca_fingerabdruck: str | None = None, server_adresse: str | None = None, testmodus: bool = False
+) -> FastAPI:
+    """`testmodus` schaltet `POST /test/beispielgespraech` frei (nur `chairside server testmodus`)."""
     app = FastAPI(
         title="Chairside API",
         version=__version__,
@@ -434,7 +442,7 @@ def erzeuge_app(k: Kern, ca_fingerabdruck: str | None = None, server_adresse: st
         from chairside.asr_live import rueckstau_s
         from chairside.tls import zertifikat_ablauf
 
-        kurz = {"version": __version__, "zeit": kk.uhr.iso()}
+        kurz = {"version": __version__, "zeit": kk.uhr.iso(), "testmodus": testmodus}
         if not s.hat("admin"):
             return kurz  # Kurzfassung für alle (Plan 5.2)
         platte = shutil.disk_usage(kk.daten)
@@ -524,8 +532,23 @@ def erzeuge_app(k: Kern, ca_fingerabdruck: str | None = None, server_adresse: st
 
     @app.get(PREFIX + "/behandlungen", tags=["Behandlung"])
     def behandlungen(kk: K, s: S, status: str | None = None, datum: str | None = None,
-                     behandler: str | None = None) -> list[dict[str, Any]]:  # fmt: skip
-        return behandlung.liste(kk, s, status, datum, behandler)
+                     behandler: str | None = None, patient: str | None = None) -> list[dict[str, Any]]:  # fmt: skip
+        """`patient` filtert auf eine Person (Akte in der Zentrale)."""
+        return behandlung.liste(kk, s, status, datum, behandler, patient)
+
+    @app.post(PREFIX + "/test/beispielgespraech", tags=["Testmodus"])
+    def beispielgespraech(a: BeispielAnfrage, kk: K, s: S) -> dict[str, Any]:
+        """Nur im Testmodus: Behandlung zum Termin anlegen und ein Beispiel-Transkript (Rollenspiel, nur
+        Platzhalter) statt einer Aufnahme einspielen. Danach läuft derselbe Weg wie nach einer echten Aufnahme."""
+        if not testmodus:
+            raise nicht_gefunden("Testmodus")
+        from chairside.vorfuehrung import BEISPIELE
+
+        datei = BEISPIELE / f"{a.beispiel}.transkript.json"
+        if not datei.is_file():
+            raise nicht_gefunden("Beispiel")
+        b = behandlung.anlegen(kk, s, termin_id=a.termin_id, patient_id=None, behandler_id=None, raum_id=None)
+        return behandlung.aufnahme_hochladen(kk, s, b["id"], "transkript", datei.read_bytes())
 
     @app.get(PREFIX + "/behandlungen/{bid}", tags=["Behandlung"])
     def behandlung_status(bid: str, kk: K, s: S) -> dict[str, Any]:

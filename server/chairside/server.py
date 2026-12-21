@@ -182,7 +182,7 @@ def befehl(args: argparse.Namespace) -> int:
     raise ValueError(f"unbekannt: {was}")
 
 
-def _baue_server(e: Einstellungen, k: Kern, ohne_tls: bool) -> tuple[Any, str]:
+def _baue_server(e: Einstellungen, k: Kern, ohne_tls: bool, testmodus: bool = False) -> tuple[Any, str]:
     """uvicorn-Server mit App, eingebautem Worker und ASR; gestartet wird er vom Aufrufer."""
     import uvicorn
 
@@ -197,7 +197,7 @@ def _baue_server(e: Einstellungen, k: Kern, ohne_tls: bool) -> tuple[Any, str]:
     fingerabdruck = None if ohne_tls else tls.ca_fingerabdruck(tls_ordner / "ca.pem")
     schema = "http" if ohne_tls else "https"
     adresse = f"{schema}://{socket.gethostname()}:{e.server.port}"
-    app = erzeuge_app(k, fingerabdruck, adresse)
+    app = erzeuge_app(k, fingerabdruck, adresse, testmodus=testmodus)
     if e.server.worker_eingebaut:
         Worker(k.zweitverbindung(), "worker-eingebaut").starte_thread()
     if e.server.asr_eingebaut:

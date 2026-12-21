@@ -550,7 +550,7 @@ def test_ereignisse_websocket(praxis: Praxis) -> None:
 def test_system_status_und_openapi(praxis: Praxis) -> None:
     st = praxis.admin.get("/system/status")
     assert st["tote_jobs"] == 0 and "platte_frei_prozent" in st
-    assert set(praxis.ipad.get("/system/status")) == {"version", "zeit"}
+    assert set(praxis.ipad.get("/system/status")) == {"version", "zeit", "testmodus"}
     schema = praxis.c.get("/openapi.json").json()
     assert "/api/v1/behandlungen/{bid}/freigabe" in schema["paths"]
 
