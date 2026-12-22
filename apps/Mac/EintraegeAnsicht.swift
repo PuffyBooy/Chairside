@@ -99,7 +99,7 @@ struct EintraegeAnsicht: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
             Seitenkopf(bereich: .eintraege, untertitel: "Alle Behandlungen mit ihrem Stand. Die letzten 200.") {
-                if modell.laedt { ProgressView().controlSize(.small) }
+                LadeAnzeige(modell.laedt)
             }
             filterleiste
             FehlerText(modell.fehler)
@@ -183,7 +183,7 @@ struct EintraegeAnsicht: View {
     private func zeile(_ b: Behandlung) -> some View {
         let datum = Zeit.lies(b.erstelltAm ?? b.statusSeit).map { "\(Zeit.datum($0)), \(Zeit.uhrzeit($0))" } ?? ""
         return Button {
-            offen = EintragModell(id: b.id, api: modell.api, ich: modell.ich, kontext: modell.kontext(b, praxis: praxis))
+            offen = EintragModell(id: b.id, api: modell.api, ich: modell.ich, kontext: modell.kontext(b, praxis: praxis), vorab: b)
         } label: {
             VStack(spacing: 0) {
                 HStack(spacing: 12) {
@@ -202,6 +202,6 @@ struct EintraegeAnsicht: View {
             }
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(ZeilenStil())
     }
 }

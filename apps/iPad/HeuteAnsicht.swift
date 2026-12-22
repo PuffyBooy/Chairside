@@ -9,13 +9,14 @@ struct HeuteAnsicht: View {
     @State private var einstellungenOffen = false
 
     var body: some View {
-        Group {
+        ZStack {
             if let raum {
                 switch raum.schritt {
                 case .plan:
-                    PlanAnsicht(raum: raum, einstellungenOffen: $einstellungenOffen)
+                    PlanAnsicht(raum: raum, einstellungenOffen: $einstellungenOffen).transition(.einblenden)
                 case let .aufnahme(a):
                     IPadAufnahmeAnsicht(aufnahme: a, darfVerwerfen: raum.ich.benutzerId == a.behandlerId)
+                        .transition(.einblenden)
                 case let .pruefen(e):
                     NavigationStack {
                         IPadEintragAnsicht(eintrag: e)
@@ -29,6 +30,7 @@ struct HeuteAnsicht: View {
                                 }
                             }
                     }
+                    .transition(.einblenden)
                 }
             } else if let fehler = raumFehler {
                 ContentUnavailableView("Kein Raum", systemImage: "door.left.hand.closed", description: Text(fehler))
@@ -36,6 +38,7 @@ struct HeuteAnsicht: View {
                 ProgressView()
             }
         }
+        .animation(Bewegung.mittel, value: raum?.schrittName)
         .onChange(of: zustand.ich) { _, neu in
             if let neu { raum?.ich = neu }
         }

@@ -24,10 +24,10 @@ public struct PegelAnzeige: View {
             balken("Sender 2 · Patient:in", rechts)
             if uebersteuert {
                 Label("Zu laut: Sender weiter weg vom Mund anstecken.", systemImage: "exclamationmark.triangle")
-                    .foregroundStyle(BadgeArt.offen.vordergrund)
+                    .foregroundStyle(BadgeArt.offen.schrift)
             } else if mono {
                 Label("Beide Kanäle gleich: Ist der zweite Sender eingeschaltet?", systemImage: "exclamationmark.triangle")
-                    .foregroundStyle(BadgeArt.offen.vordergrund)
+                    .foregroundStyle(BadgeArt.offen.schrift)
             }
         }
     }

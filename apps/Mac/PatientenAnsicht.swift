@@ -173,10 +173,8 @@ struct PatientenAnsicht: View {
             .frame(height: 34)
             .background(RoundedRectangle(cornerRadius: Radius.steuerelement).fill(Farbe.flaeche))
             .overlay(RoundedRectangle(cornerRadius: Radius.steuerelement).strokeBorder(Farbe.linie))
-            ScrollView {
-                LazyVStack(spacing: 8) {
-                    ForEach(modell.liste) { p in zeile(p) }
-                }
+            AuswahlListe(ids: modell.liste.map(\.id), auswahl: $modell.auswahl, abstand: 8) {
+                ForEach(modell.liste) { p in zeile(p) }
             }
         }
     }
@@ -197,12 +195,8 @@ struct PatientenAnsicht: View {
                 if p.einwilligung == nil { StatusBadge("Einwilligung fehlt", art: .offen) }
             }
             .padding(12)
-            .background(RoundedRectangle(cornerRadius: Radius.karte).fill(aktiv ? praxis.farben.toenung : Farbe.flaeche))
-            .overlay(RoundedRectangle(cornerRadius: Radius.karte)
-                .strokeBorder(aktiv ? praxis.farben.basis : Farbe.linie, lineWidth: aktiv ? 1.5 : 1))
-            .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(KartenStil(gewaehlt: aktiv))
         .accessibilityAddTraits(aktiv ? .isSelected : [])
     }
 
@@ -260,7 +254,7 @@ struct PatientenAnsicht: View {
         let teile = [praxis.raumname(modell.stamm.raum(b.raumId)), modell.stamm.person(b.behandlerId)?.kuerzel,
                      Zeit.minuten(ms: b.dauerMs)].compactMap { $0 }
         return Button {
-            offenerEintrag = EintragModell(id: b.id, api: modell.api, ich: modell.ich, kontext: modell.kontext(b, praxis: praxis))
+            offenerEintrag = EintragModell(id: b.id, api: modell.api, ich: modell.ich, kontext: modell.kontext(b, praxis: praxis), vorab: b)
         } label: {
             VStack(spacing: 0) {
                 HStack {
@@ -277,7 +271,7 @@ struct PatientenAnsicht: View {
             }
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(ZeilenStil())
         .disabled(b.inhalteGeloescht || b.zustand == .abgebrochen)
     }
 

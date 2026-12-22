@@ -13,7 +13,7 @@ struct RaumAnsicht: View {
         VStack(alignment: .leading, spacing: 20) {
             Seitenkopf(bereich: .raum, untertitel: "Heute in \(raum.raumName). Aufnahme, Rückfragen und Freigabe direkt hier.",
                        zusatz: zusatz) {
-                if raum.startet { ProgressView().controlSize(.small) }
+                LadeAnzeige(raum.startet)
             }
             FehlerText(raum.fehler)
             if let h = raum.hinweis {
@@ -21,7 +21,9 @@ struct RaumAnsicht: View {
             }
             HStack(alignment: .top, spacing: 20) {
                 plan.frame(width: 340)
-                rechts.frame(maxWidth: .infinity, maxHeight: .infinity)
+                ZStack { rechts.id(raum.schrittName).transition(.einblenden) }
+                    .animation(Bewegung.mittel, value: raum.schrittName)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
             .frame(maxHeight: .infinity)
         }
@@ -84,12 +86,8 @@ struct RaumAnsicht: View {
                 }
             }
             .padding(16)
-            .background(RoundedRectangle(cornerRadius: Radius.karte).fill(aktiv ? praxis.farben.toenung : Farbe.flaeche))
-            .overlay(RoundedRectangle(cornerRadius: Radius.karte)
-                .strokeBorder(aktiv ? praxis.farben.basis : Farbe.linie, lineWidth: aktiv ? 1.5 : 1))
-            .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(KartenStil(gewaehlt: aktiv))
         .accessibilityAddTraits(aktiv ? .isSelected : [])
     }
 
@@ -226,7 +224,7 @@ private struct MacAufnahmeAnsicht: View {
                     } label: {
                         Label("Beenden", systemImage: "stop.fill").frame(minWidth: 160, minHeight: 44)
                     }
-                    .buttonStyle(PrimaerKnopfStil())
+                    .buttonStyle(PrimaerKnopfStil(rot: true))
                     .keyboardShortcut(.return, modifiers: [.command])
                 case .beendet:
                     ProgressView().controlSize(.small)

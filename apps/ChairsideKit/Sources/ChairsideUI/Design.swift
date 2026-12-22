@@ -17,15 +17,34 @@ public extension Color {
 
 /// Feste Farben (DESIGN.md, „Farben“).
 public enum Farbe {
+    #if os(iOS)
+    // iPad: Systemfarben, damit der Dunkelmodus stimmt (DESIGN.md, „Neutral“)
+    public static let hintergrund = Color(uiColor: .systemGroupedBackground)
+    public static let flaeche = Color(uiColor: .secondarySystemGroupedBackground)
+    public static let linie = Color(uiColor: .separator)
+    public static let linieFein = Color(uiColor: .separator)
+    public static let linieStark = Color(uiColor: .opaqueSeparator)
+    public static let text = Color(uiColor: .label)
+    public static let textGedaempft = Color(uiColor: .secondaryLabel)
+    public static let textBlass = Color(uiColor: .tertiaryLabel)
+    public static let tabellenkopf = Color(uiColor: .secondarySystemBackground)
+    public static let taste = Color(uiColor: .systemGray5)
+    public static let tasteGedrueckt = Color(uiColor: .systemGray3)
+    #else
     // Mac „Klar“
     public static let hintergrund = Color(hex: "#F3F4F2")
     public static let flaeche = Color.white
     public static let linie = Color(hex: "#E5E7E3")
     public static let linieFein = Color(hex: "#EEF0EC")
+    /// Rand einer Karte unter der Maus
+    public static let linieStark = Color(hex: "#CDD1CB")
     public static let text = Color(hex: "#1C2320")
     public static let textGedaempft = Color(hex: "#66706A")
     public static let textBlass = Color(hex: "#8C948F")
     public static let tabellenkopf = Color(hex: "#F7F8F6")
+    public static let taste = Color(hex: "#E3E3E8")
+    public static let tasteGedrueckt = Color(hex: "#C7C7CC")
+    #endif
 
     // Volles Rot nur für „Beenden“ und die Jetzt-Linie
     public static let aufnahmeRot = Color(hex: "#B42D25")
@@ -51,6 +70,26 @@ public extension BadgeArt {
         case .neutral: return Color(hex: "#4D5650")
         case .info: return Color(hex: "#2D4F8C")
         }
+    }
+}
+
+public extension BadgeArt {
+    /// Statusfarbe für Text direkt auf dem Hintergrund (ohne Pille). Am iPad im Dunkelmodus heller.
+    var schrift: Color {
+        #if os(iOS)
+        let hell = UIColor(vordergrund)
+        let dunkel: UIColor
+        switch self {
+        case .erledigt: dunkel = UIColor(Color(hex: "#8FD3A0"))
+        case .offen: dunkel = UIColor(Color(hex: "#F2C46D"))
+        case .aufnahme: dunkel = UIColor(Color(hex: "#FF9A92"))
+        case .neutral: dunkel = .secondaryLabel
+        case .info: dunkel = UIColor(Color(hex: "#A9C4F5"))
+        }
+        return Color(uiColor: UIColor { $0.userInterfaceStyle == .dark ? dunkel : hell })
+        #else
+        return vordergrund
+        #endif
     }
 }
 

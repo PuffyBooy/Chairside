@@ -21,6 +21,8 @@ public final class AnmeldeModell {
 
     public private(set) var pin = ""
     public private(set) var laeuft = false
+    /// Falsche PIN: Die Punkte schütteln sich kurz.
+    public private(set) var fehlversuche = 0
     public var fehler: String?
     /// Der Server zeigt ein anderes Zertifikat als beim Koppeln (z. B. Testmodus mit neuem Datenordner).
     /// Dann hilft nur neu koppeln; die Anmeldung zeigt dafür einen Knopf.
@@ -75,6 +77,7 @@ public final class AnmeldeModell {
             pin = ""
         } catch {
             pin = ""
+            if (error as? ApiFehler)?.status != 0 { fehlversuche += 1 }
             fehler = error.localizedDescription
         }
     }

@@ -21,6 +21,7 @@ struct ChairsideMacApp: App {
         .defaultSize(width: 1400, height: 880)
         .commands {
             CommandGroup(replacing: .newItem) {}
+            GeheZuBefehle()
         }
     }
 }
@@ -37,11 +38,12 @@ private struct Wurzel: View {
                     .background(RoundedRectangle(cornerRadius: Radius.inhalt).fill(Farbe.flaeche))
                     .overlay(RoundedRectangle(cornerRadius: Radius.inhalt).strokeBorder(Farbe.linie))
             case .anmelden:
-                MacAnmeldung(zustand: zustand)
+                MacAnmeldung(zustand: zustand).transition(.einblenden)
             case .angemeldet:
-                MacRahmen()
+                MacRahmen().transition(.einblenden)
             }
         }
+        .animation(Bewegung.mittel, value: zustand.phase)
         .foregroundStyle(Farbe.text)
         .sheet(isPresented: Binding(get: { zustand.touchIDAngebot && zustand.phase == .angemeldet },
                                     set: { if !$0 { zustand.touchIDAngebotSchliessen() } })) {

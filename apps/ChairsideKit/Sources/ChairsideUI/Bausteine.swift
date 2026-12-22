@@ -86,10 +86,14 @@ public struct PraxisLogo: View {
 public struct PINPunkte: View {
     let anzahl: Int
     let laenge: Int
+    /// Zählt falsche Eingaben: Jede Erhöhung schüttelt die Punkte kurz.
+    let fehlversuche: Int
+    @Environment(\.accessibilityReduceMotion) private var wenigBewegung
 
-    public init(anzahl: Int, laenge: Int) {
+    public init(anzahl: Int, laenge: Int, fehlversuche: Int = 0) {
         self.anzahl = anzahl
         self.laenge = laenge
+        self.fehlversuche = fehlversuche
     }
 
     public var body: some View {
@@ -101,6 +105,8 @@ public struct PINPunkte: View {
                     .frame(width: 14, height: 14)
             }
         }
+        .modifier(Schuetteln(animatableData: CGFloat(fehlversuche)))
+        .animation(wenigBewegung ? nil : .linear(duration: 0.4), value: fehlversuche)
         .accessibilityElement()
         .accessibilityLabel("\(anzahl) von \(laenge) Ziffern eingegeben")
     }
@@ -147,51 +153,85 @@ public struct Zifferntasten: View {
                 .monospacedDigit()
                 .foregroundStyle(Farbe.text)
                 .frame(width: groesse, height: groesse)
-                .background(Circle().fill(Color(hex: "#E3E3E8")))
-                .contentShape(Circle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(ZifferStil())
         .accessibilityLabel(ziffer)
     }
 }
 
-/// Primärknopf am Mac: Akzent, weiße Schrift, 36 pt hoch.
+/// Primärknopf am Mac: Akzent, weiße Schrift, 36 pt hoch. Rot nur für „Beenden“ der Aufnahme.
 public struct PrimaerKnopfStil: ButtonStyle {
-    @Environment(\.praxis) private var praxis
-    @Environment(\.isEnabled) private var aktiv
+    let rot: Bool
 
-    public init() {}
+    public init(rot: Bool = false) { self.rot = rot }
 
     public func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(.body.weight(.semibold))
-            .foregroundStyle(.white)
-            .padding(.horizontal, 16)
-            .frame(minHeight: 36)
-            .background(RoundedRectangle(cornerRadius: Radius.steuerelement)
-                .fill(configuration.isPressed ? praxis.farben.dunkel : praxis.farben.basis))
-            .opacity(aktiv ? 1 : 0.5)
-            .contentShape(Rectangle())
+        Flaeche(configuration: configuration, rot: rot)
+    }
+
+    private struct Flaeche: View {
+        let configuration: ButtonStyleConfiguration
+        let rot: Bool
+        @State private var maus = false
+        @Environment(\.praxis) private var praxis
+        @Environment(\.isEnabled) private var aktiv
+
+        var body: some View {
+            configuration.label
+                .font(.body.weight(.semibold))
+                .foregroundStyle(.white)
+                .padding(.horizontal, 16)
+                .frame(minHeight: 36)
+                .background(RoundedRectangle(cornerRadius: Radius.steuerelement)
+                    .fill(rot ? Farbe.aufnahmeRot : praxis.farben.basis)
+                    .overlay(RoundedRectangle(cornerRadius: Radius.steuerelement).fill(.black.opacity(abdunkeln))))
+                .opacity(aktiv ? 1 : 0.5)
+                .contentShape(Rectangle())
+                .onHover { maus = $0 }
+                .animation(Bewegung.kurz, value: maus)
+                .animation(Bewegung.mittel, value: aktiv)
+        }
+
+        private var abdunkeln: Double {
+            guard aktiv else { return 0 }
+            return configuration.isPressed ? 0.18 : (maus ? 0.08 : 0)
+        }
     }
 }
 
 /// Sekundärknopf am Mac: weiß mit Rand.
 public struct SekundaerKnopfStil: ButtonStyle {
-    @Environment(\.isEnabled) private var aktiv
-
     public init() {}
 
     public func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(.body.weight(.medium))
-            .foregroundStyle(Farbe.text)
-            .padding(.horizontal, 14)
-            .frame(minHeight: 36)
-            .background(RoundedRectangle(cornerRadius: Radius.steuerelement)
-                .fill(configuration.isPressed ? Farbe.linieFein : Farbe.flaeche))
-            .overlay(RoundedRectangle(cornerRadius: Radius.steuerelement).strokeBorder(Farbe.linie))
-            .opacity(aktiv ? 1 : 0.5)
-            .contentShape(Rectangle())
+        Flaeche(configuration: configuration)
+    }
+
+    private struct Flaeche: View {
+        let configuration: ButtonStyleConfiguration
+        @State private var maus = false
+        @Environment(\.isEnabled) private var aktiv
+
+        var body: some View {
+            configuration.label
+                .font(.body.weight(.medium))
+                .foregroundStyle(Farbe.text)
+                .padding(.horizontal, 14)
+                .frame(minHeight: 36)
+                .background(RoundedRectangle(cornerRadius: Radius.steuerelement).fill(fuellung))
+                .overlay(RoundedRectangle(cornerRadius: Radius.steuerelement)
+                    .strokeBorder(maus && aktiv ? Farbe.linieStark : Farbe.linie))
+                .opacity(aktiv ? 1 : 0.5)
+                .contentShape(Rectangle())
+                .onHover { maus = $0 }
+                .animation(Bewegung.kurz, value: maus)
+                .animation(Bewegung.mittel, value: aktiv)
+        }
+
+        private var fuellung: Color {
+            guard aktiv else { return Farbe.flaeche }
+            return configuration.isPressed ? Farbe.linie : (maus ? Farbe.tabellenkopf : Farbe.flaeche)
+        }
     }
 }
 
@@ -205,7 +245,7 @@ public struct FehlerText: View {
         if let text, !text.isEmpty {
             Label(text, systemImage: "exclamationmark.circle")
                 .font(.callout)
-                .foregroundStyle(BadgeArt.aufnahme.vordergrund)
+                .foregroundStyle(BadgeArt.aufnahme.schrift)
                 .fixedSize(horizontal: false, vertical: true)
         }
     }

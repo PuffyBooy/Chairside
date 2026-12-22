@@ -126,7 +126,7 @@ struct LeistungenAnsicht: View {
                     .frame(width: 180)
                 Toggle("Gestrichene zeigen", isOn: $modell.gestricheneZeigen)
                 Spacer()
-                if modell.laedt { ProgressView().controlSize(.small) }
+                LadeAnzeige(modell.laedt)
             }
             FehlerText(modell.fehler)
             if modell.zeilen.isEmpty {

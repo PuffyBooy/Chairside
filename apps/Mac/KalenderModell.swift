@@ -13,6 +13,8 @@ final class KalenderModell {
     var tag = Date()
     /// Termine pro Raum-ID, nach Beginn sortiert
     private(set) var plan: [String: [TagesplanEintrag]] = [:]
+    /// Tag, zu dem `plan` gehört. Beim Blättern sind die alten Termine sofort weg, nicht erst nach dem Laden.
+    private(set) var planTag: String?
     private(set) var laedt = false
     private(set) var arbeitet: Set<String> = []
     var fehler: String?
@@ -28,18 +30,30 @@ final class KalenderModell {
     var istHeute: Bool { Zeit.istHeute(tag) }
     var anzahl: Int { plan.values.reduce(0) { $0 + $1.count } }
 
-    func termine(raum: String) -> [TagesplanEintrag] { plan[raum] ?? [] }
+    /// Termine des angezeigten Tages sind da.
+    var geladen: Bool { planTag == Zeit.isoTag(tag) }
+
+    func termine(raum: String) -> [TagesplanEintrag] { geladen ? plan[raum] ?? [] : [] }
+
+    /// Alle Termine des Tages als Zeitblöcke, für die sichtbaren Stunden
+    var raster: Tagesraster {
+        Tagesraster(bloecke: stamm.raeume.flatMap { termine(raum: $0.id) }.compactMap(Tagesraster.block))
+    }
 
     func laden() async {
         laedt = true
         defer { laedt = false }
+        let isoTag = Zeit.isoTag(tag)
         do {
             if !stamm.geladen { try await stamm.laden() }
             var neu: [String: [TagesplanEintrag]] = [:]
             for r in stamm.raeume {
-                neu[r.id] = try await api.tagesplan(raumId: r.id, datum: Zeit.isoTag(tag))
+                neu[r.id] = try await api.tagesplan(raumId: r.id, datum: isoTag)
             }
+            // Inzwischen weitergeblättert: Antwort gehört zu einem anderen Tag
+            guard isoTag == Zeit.isoTag(tag) else { return }
             plan = neu
+            planTag = isoTag
             fehler = nil
         } catch {
             fehler = error.localizedDescription

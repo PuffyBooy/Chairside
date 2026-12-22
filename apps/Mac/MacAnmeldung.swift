@@ -101,12 +101,8 @@ struct MacAnmeldung: View {
                     .lineLimit(2)
             }
             .frame(maxWidth: .infinity, minHeight: 116)
-            .background(RoundedRectangle(cornerRadius: Radius.karte).fill(aktiv ? praxis.farben.toenung : Farbe.flaeche))
-            .overlay(RoundedRectangle(cornerRadius: Radius.karte)
-                .strokeBorder(aktiv ? praxis.farben.basis : Farbe.linie, lineWidth: aktiv ? 1.5 : 1))
-            .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(KartenStil(gewaehlt: aktiv))
         .accessibilityAddTraits(aktiv ? .isSelected : [])
     }
 }

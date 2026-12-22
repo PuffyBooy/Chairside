@@ -16,7 +16,7 @@ struct UebersichtAnsicht: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 24) {
             Seitenkopf(bereich: .uebersicht, untertitel: "\(Zeit.langesDatum(Date())). Guten Tag, \(ich.anzeigename).") {
-                if kalender.laedt { ProgressView().controlSize(.small) }
+                LadeAnzeige(kalender.laedt)
             }
             FehlerText(kalender.fehler)
             ScrollView {
@@ -130,10 +130,7 @@ private struct Kachel: View {
             }
             .padding(16)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(RoundedRectangle(cornerRadius: Radius.karte).fill(Farbe.flaeche))
-            .overlay(RoundedRectangle(cornerRadius: Radius.karte).strokeBorder(Farbe.linie))
-            .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(KartenStil())
     }
 }

@@ -325,3 +325,40 @@ final class BearbeitenTests: XCTestCase {
         XCTAssertEqual(try JSONCoding.decoder.decode(Ich.self, from: Data(ohne.utf8)).nachAufnahme, .sofort)
     }
 }
+
+final class TagesrasterTests: XCTestCase {
+    private typealias Block = Tagesraster.Block
+
+    func testStunden() {
+        XCTAssertEqual(Tagesraster(bloecke: []).vonStunde, 8)
+        XCTAssertEqual(Tagesraster(bloecke: []).bisStunde, 18)
+        let r = Tagesraster(bloecke: [Block(id: "a", von: 450, bis: 480), Block(id: "b", von: 1080, bis: 1110)])
+        XCTAssertEqual(r.vonStunde, 7)
+        XCTAssertEqual(r.bisStunde, 19)
+    }
+
+    func testMinuteInWienerZeit() throws {
+        XCTAssertEqual(Zeit.minuteDesTages(try XCTUnwrap(Zeit.lies("2026-12-06T08:30:00Z"))), 570)
+        XCTAssertEqual(Zeit.minuteDesTages(try XCTUnwrap(Zeit.lies("2026-07-06T07:30:00Z"))), 570) // Sommerzeit
+    }
+
+    func testBeruehrendeTermineBleibenInEinerSpur() {
+        let v = Tagesraster.verteilt([Block(id: "b", von: 540, bis: 570), Block(id: "a", von: 510, bis: 540)])
+        XCTAssertEqual(v.map(\.id), ["a", "b"])
+        XCTAssertEqual(v.map(\.spuren), [1, 1])
+    }
+
+    func testUeberschneidungStehtNebeneinander() {
+        let v = Tagesraster.verteilt([Block(id: "a", von: 540, bis: 600), Block(id: "b", von: 570, bis: 630),
+                                      Block(id: "c", von: 600, bis: 660), Block(id: "d", von: 700, bis: 730)])
+        XCTAssertEqual(v.map(\.spur), [0, 1, 0, 0])
+        XCTAssertEqual(v.map(\.spuren), [2, 2, 2, 1])
+    }
+
+    func testPfeiltasten() {
+        XCTAssertEqual(Nachbar.id(in: ["a", "b"], von: "a", schritt: 1), "b")
+        XCTAssertEqual(Nachbar.id(in: ["a", "b"], von: "b", schritt: 1), "b")
+        XCTAssertEqual(Nachbar.id(in: ["a", "b"], von: nil, schritt: 1), "a")
+        XCTAssertNil(Nachbar.id(in: [], von: "a", schritt: 1))
+    }
+}

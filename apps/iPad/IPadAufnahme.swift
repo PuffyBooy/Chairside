@@ -25,7 +25,7 @@ struct IPadAufnahmeAnsicht: View {
                     .font(.title3).foregroundStyle(.secondary)
             }
             Text(Dauer.text(aufnahme.sekunden))
-                .font(.system(size: 72, weight: .semibold, design: .rounded))
+                .font(.system(size: 104, weight: .light))
                 .monospacedDigit()
                 .accessibilityLabel("Aufnahmezeit \(Dauer.text(aufnahme.sekunden))")
 
@@ -71,7 +71,7 @@ struct IPadAufnahmeAnsicht: View {
                 .foregroundStyle(.secondary)
         } else {
             Label("Keine Verbindung. Aufnahme läuft weiter, wird nachgeschickt.", systemImage: "wifi.slash")
-                .foregroundStyle(BadgeArt.offen.vordergrund)
+                .foregroundStyle(BadgeArt.offen.schrift)
         }
     }
 
@@ -96,6 +96,7 @@ struct IPadAufnahmeAnsicht: View {
                         .frame(maxWidth: .infinity, minHeight: 96)
                 }
                 .buttonStyle(.borderedProminent)
+                .tint(Farbe.aufnahmeRot)
             }
             .buttonBorderShape(.roundedRectangle(radius: Radius.ipadKnopf))
             .disabled(aufnahme.aktionLaeuft)

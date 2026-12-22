@@ -21,6 +21,15 @@ public final class RaumModell {
 
     public private(set) var termine: [TagesplanEintrag] = []
     public private(set) var schritt: Schritt = .plan
+    /// Name des Schritts, für den Übergang zwischen Tagesplan, Aufnahme und Prüfen
+    public var schrittName: String {
+        switch schritt {
+        case .plan: return "plan"
+        case .aufnahme: return "aufnahme"
+        case .pruefen: return "pruefen"
+        }
+    }
+
     public private(set) var startet = false
     public var auswahl: String?
     public var fehler: String?
