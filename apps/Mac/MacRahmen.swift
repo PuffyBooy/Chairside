@@ -89,13 +89,18 @@ struct MacRahmen: View {
             Seitenleiste(bereich: $bereich, offeneFreigaben: freigaben?.zaehler.offen ?? 0,
                          offeneAufgaben: aufgaben?.offen.count ?? 0)
                 .frame(width: 252)
-            inhalt
+            ZStack(alignment: .topLeading) {
+                inhalt.id(bereich).transition(.einblenden)
+            }
+                .animation(Bewegung.mittel, value: bereich)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 .background(RoundedRectangle(cornerRadius: Radius.inhalt).fill(Farbe.flaeche))
                 .overlay(RoundedRectangle(cornerRadius: Radius.inhalt).strokeBorder(Farbe.linie))
                 .padding(.vertical, 12)
                 .padding(.trailing, 12)
         }
+        .focusedSceneValue(\.bereichWahl, $bereich)
+        .focusedSceneValue(\.bereiche, bereiche)
         .environment(\.testmodus, stamm?.testmodus ?? false)
         .onChange(of: zustand.ich) { _, neu in
             if let neu { raum?.ich = neu }
@@ -148,6 +153,10 @@ struct MacRahmen: View {
                 await zustand.warteAufAenderung(sonst: .seconds(10))
             }
         }
+    }
+
+    private var bereiche: [Bereich] {
+        Bereich.gruppen(raumMac: zustand.kopplung?.raumId != nil, ich: zustand.ich).flatMap(\.bereiche)
     }
 
     @ViewBuilder private var inhalt: some View {
@@ -272,9 +281,8 @@ private struct Seitenleiste: View {
             .background(RoundedRectangle(cornerRadius: Radius.steuerelement)
                 .fill(aktiv ? Farbe.flaeche : .clear)
                 .shadow(color: .black.opacity(aktiv ? 0.05 : 0), radius: 2, y: 1))
-            .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(ZeilenStil(radius: Radius.steuerelement, farbe: Farbe.linie.opacity(0.6)))
         .accessibilityAddTraits(aktiv ? .isSelected : [])
     }
 
@@ -349,5 +357,37 @@ private struct Platzhalter: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .padding(28)
+    }
+}
+
+// MARK: - Menü „Gehe zu“ (⌘1 … ⌘9)
+
+private struct BereichWahlSchluessel: FocusedValueKey { typealias Value = Binding<Bereich> }
+private struct BereicheSchluessel: FocusedValueKey { typealias Value = [Bereich] }
+
+extension FocusedValues {
+    var bereichWahl: Binding<Bereich>? {
+        get { self[BereichWahlSchluessel.self] }
+        set { self[BereichWahlSchluessel.self] = newValue }
+    }
+
+    var bereiche: [Bereich]? {
+        get { self[BereicheSchluessel.self] }
+        set { self[BereicheSchluessel.self] = newValue }
+    }
+}
+
+/// Alle Bereiche der angemeldeten Person im Menü, in der Reihenfolge der Seitenleiste.
+struct GeheZuBefehle: Commands {
+    @FocusedValue(\.bereichWahl) private var wahl
+    @FocusedValue(\.bereiche) private var bereiche
+
+    var body: some Commands {
+        CommandMenu("Gehe zu") {
+            ForEach(Array((bereiche ?? []).prefix(9).enumerated()), id: \.element) { i, b in
+                Button(b.titel) { wahl?.wrappedValue = b }
+                    .keyboardShortcut(KeyEquivalent(Character("\(i + 1)")), modifiers: .command)
+            }
+        }
     }
 }

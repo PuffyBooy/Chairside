@@ -83,7 +83,7 @@ struct LernenAnsicht: View {
         VStack(alignment: .leading, spacing: 20) {
             Seitenkopf(bereich: .lernen,
                        untertitel: "Wörter für die Spracherkennung. Neue wirken erst, wenn eine Ärztin oder ein Arzt zustimmt.") {
-                if modell.laedt { ProgressView().controlSize(.small) }
+                LadeAnzeige(modell.laedt)
             }
             FehlerText(modell.fehler)
             if let m = modell.meldung {

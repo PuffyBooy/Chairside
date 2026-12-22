@@ -1,6 +1,7 @@
 import ChairsideKern
 import Foundation
 import Observation
+import SwiftUI
 
 /// Ein Eintrag (eine Behandlung) zum Prüfen und Freigeben. Gleich für Mac und iPad.
 ///
@@ -35,11 +36,13 @@ public final class EintragModell: Identifiable {
     public private(set) var aktionLaeuft = false
     public var fehler: String?
 
-    public init(id: String, api: ApiClient, ich: Ich, kontext: Kontext) {
+    /// `vorab`: schon bekannter Stand aus der Liste, damit Kopf und Status sofort stehen.
+    public init(id: String, api: ApiClient, ich: Ich, kontext: Kontext, vorab: Behandlung? = nil) {
         self.id = id
         self.api = api
         self.ich = ich
         self.kontext = kontext
+        behandlung = vorab
     }
 
     // MARK: Ableitungen
@@ -119,9 +122,13 @@ public final class EintragModell: Identifiable {
     public func beantworten(_ r: Rueckfrage, art: AntwortArt, wert: String? = nil) async {
         await aktion {
             let e = try await api.beantworten(behandlung: id, rueckfrage: r.id, art: art, wert: wert)
-            rueckfragen = e.rueckfragen
-            behandlung = e.status
-            entwurf = try? await api.entwurf(id)
+            let neu = try? await api.entwurf(id)
+            // Beantwortete Rückfrage ausblenden, der Rest rückt ruhig nach
+            withAnimation(Bewegung.mittel) {
+                rueckfragen = e.rueckfragen
+                behandlung = e.status
+                entwurf = neu
+            }
         }
     }
 

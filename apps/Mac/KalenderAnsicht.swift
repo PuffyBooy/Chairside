@@ -17,6 +17,7 @@ struct KalenderAnsicht: View {
         VStack(alignment: .leading, spacing: 20) {
             Seitenkopf(bereich: .kalender, untertitel: Zeit.langesDatum(modell.tag)) {
                 HStack(spacing: 8) {
+                    LadeAnzeige(modell.laedt)
                     Button { modell.blaettern(-1) } label: { Image(systemName: "chevron.left") }
                         .buttonStyle(SekundaerKnopfStil())
                         .accessibilityLabel("Tag davor")
@@ -36,13 +37,10 @@ struct KalenderAnsicht: View {
                 }
             }
 
-            HStack {
-                FehlerText(modell.fehler)
-                if let m = modell.meldung, modell.fehler == nil {
-                    Label(m, systemImage: "checkmark.circle").foregroundStyle(BadgeArt.erledigt.vordergrund)
-                }
-                Spacer()
-                if modell.laedt { ProgressView().controlSize(.small) }
+            FehlerText(modell.fehler)
+            if let m = modell.meldung, modell.fehler == nil {
+                Label(m, systemImage: "checkmark.circle").foregroundStyle(BadgeArt.erledigt.vordergrund)
+                    .transition(.opacity)
             }
 
             if modell.stamm.geladen && (modell.stamm.raeume.isEmpty || modell.stamm.behandler.isEmpty) {
@@ -50,14 +48,20 @@ struct KalenderAnsicht: View {
                                        description: Text("Als Admin anmelden und unter „Räume & Geräte“ und „Personen“ anlegen."))
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
-                ScrollView {
-                    HStack(alignment: .top, spacing: 16) {
-                        ForEach(modell.stamm.raeume) { r in spalte(r) }
-                    }
+                KalenderRaster(modell: modell) { t in
+                    modell.meldung = nil
+                    gewaehlt = t
                 }
             }
         }
         .padding(28)
+        .animation(Bewegung.mittel, value: modell.meldung)
+        .task(id: modell.meldung) {
+            // Bestätigung nach einer Weile wieder ausblenden
+            guard modell.meldung != nil else { return }
+            try? await Task.sleep(for: .seconds(8))
+            if !Task.isCancelled { modell.meldung = nil }
+        }
         .task(id: Zeit.isoTag(modell.tag)) {
             // Bei jedem Ereignis vom Server neu laden (Termine, Status der Behandlungen), sonst alle 15 s
             while !Task.isCancelled {
@@ -78,57 +82,6 @@ struct KalenderAnsicht: View {
             .environment(\.praxis, praxis)
             .preferredColorScheme(.light)
         }
-    }
-
-    private func spalte(_ r: Raum) -> some View {
-        let termine = modell.termine(raum: r.id)
-        return VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                Text(praxis.raumname(r)).font(.headline)
-                Spacer()
-                Text(termine.count == 1 ? "1 Termin" : "\(termine.count) Termine")
-                    .font(.callout)
-                    .foregroundStyle(Farbe.textGedaempft)
-            }
-            .padding(.bottom, 4)
-            if termine.isEmpty {
-                Text("Keine Termine")
-                    .foregroundStyle(Farbe.textBlass)
-                    .frame(maxWidth: .infinity, minHeight: 80)
-                    .background(RoundedRectangle(cornerRadius: Radius.karte).strokeBorder(Farbe.linie, style: StrokeStyle(lineWidth: 1, dash: [4, 4])))
-            }
-            ForEach(termine) { t in karte(t) }
-        }
-        .frame(maxWidth: .infinity, alignment: .top)
-    }
-
-    private func karte(_ t: TagesplanEintrag) -> some View {
-        let badge = KalenderModell.badge(t)
-        let von = Zeit.lies(t.beginn).map(Zeit.uhrzeit) ?? ""
-        let bis = Zeit.lies(t.ende).map(Zeit.uhrzeit) ?? ""
-        return Button {
-            modell.meldung = nil
-            gewaehlt = t
-        } label: {
-            VStack(alignment: .leading, spacing: 6) {
-                HStack {
-                    Text("\(von)–\(bis)").font(.callout.weight(.semibold)).monospacedDigit()
-                    Spacer()
-                    StatusBadge(badge.text, art: badge.art)
-                }
-                Text(t.patient?.name ?? "Unbekannt").font(.body.weight(.medium))
-                Text([t.titel, t.behandlerKuerzel].compactMap { $0 }.joined(separator: " · "))
-                    .font(.callout)
-                    .foregroundStyle(Farbe.textGedaempft)
-            }
-            .padding(14)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(RoundedRectangle(cornerRadius: Radius.karte).fill(Farbe.flaeche))
-            .overlay(RoundedRectangle(cornerRadius: Radius.karte).strokeBorder(Farbe.linie))
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .disabled(modell.arbeitet.contains(t.terminId))
     }
 }
 

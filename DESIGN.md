@@ -144,6 +144,16 @@ Volles Rot (#B42D25 als Fläche) gibt es nur für den „Beenden“-Knopf der Au
 - Radien: Badges als Pille (12 pt), Steuerelemente 8 pt, Karten 12 pt, Inhaltsfläche 14 pt, große iPad-Knöpfe 16 pt oder Kapsel.
 - Flach. Tiefe entsteht durch weiße Flächen auf grauem Hintergrund und feine Linien. Höchstens ein sehr leichter Schatten am aktiven Seitenleisten-Eintrag.
 
+## Bewegung
+
+Ruhig und kurz. Bewegung erklärt, was sich geändert hat, und ist nie Dekoration.
+
+- Hover, Auswahl, Druck: 0,12 s. Etwas erscheint oder verschwindet: 0,2 s (`Bewegung.kurz`, `Bewegung.mittel`). Kein Nachwippen.
+- Alles Anklickbare am Mac reagiert auf die Maus: Karten mit `KartenStil`, Tabellenzeilen mit `ZeilenStil`.
+- Nachladen im Hintergrund ist unsichtbar. Eine Ladeanzeige (`LadeAnzeige`) kommt erst nach 0,5 s und hat festen Platz, damit nichts springt.
+- Die Auswahl springt nie von selbst weg, solange am gewählten Eintrag noch etwas zu tun ist.
+- „Bewegung reduzieren“ wird beachtet: dann nur Überblenden, kein Schütteln.
+
 ## Komponenten
 
 - **Primärknopf:** Akzent, weiße Schrift, 36 pt hoch (Mac).

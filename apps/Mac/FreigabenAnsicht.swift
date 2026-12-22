@@ -18,7 +18,7 @@ struct FreigabenAnsicht: View {
             HStack(spacing: 8) {
                 ForEach(FreigabenModell.Filter.allCases) { f in chip(f) }
                 Spacer()
-                if modell.laedt { ProgressView().controlSize(.small) }
+                LadeAnzeige(modell.laedt)
             }
 
             FehlerText(modell.fehler)
@@ -55,8 +55,7 @@ struct FreigabenAnsicht: View {
     private func chip(_ f: FreigabenModell.Filter) -> some View {
         let aktiv = modell.filter == f
         return Button {
-            modell.filter = f
-            modell.auswahl = modell.gefiltert.first?.id
+            modell.filtern(f)
         } label: {
             HStack(spacing: 8) {
                 Text(f.titel).font(.body.weight(.medium))
@@ -70,19 +69,14 @@ struct FreigabenAnsicht: View {
             .foregroundStyle(aktiv ? .white : Farbe.text)
             .padding(.horizontal, 14)
             .frame(height: 34)
-            .background(RoundedRectangle(cornerRadius: Radius.steuerelement).fill(aktiv ? praxis.farben.basis : Farbe.flaeche))
-            .overlay(RoundedRectangle(cornerRadius: Radius.steuerelement).strokeBorder(aktiv ? praxis.farben.dunkel : Farbe.linie))
-            .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(ChipStil(aktiv: aktiv))
         .accessibilityAddTraits(aktiv ? .isSelected : [])
     }
 
     private var liste: some View {
-        ScrollView {
-            LazyVStack(spacing: 10) {
-                ForEach(modell.gefiltert) { b in karte(b) }
-            }
+        AuswahlListe(ids: modell.gefiltert.map(\.id), auswahl: $modell.auswahl) {
+            ForEach(modell.gefiltert) { b in karte(b) }
         }
     }
 
@@ -106,12 +100,36 @@ struct FreigabenAnsicht: View {
                 }
             }
             .padding(16)
-            .background(RoundedRectangle(cornerRadius: Radius.karte).fill(aktiv ? praxis.farben.toenung : Farbe.flaeche))
-            .overlay(RoundedRectangle(cornerRadius: Radius.karte)
-                .strokeBorder(aktiv ? praxis.farben.basis : Farbe.linie, lineWidth: aktiv ? 1.5 : 1))
-            .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(KartenStil(gewaehlt: aktiv))
         .accessibilityAddTraits(aktiv ? .isSelected : [])
+    }
+}
+
+/// Filter-Chip: wie ein Sekundärknopf, aktiv in Akzent.
+private struct ChipStil: ButtonStyle {
+    let aktiv: Bool
+
+    func makeBody(configuration: Configuration) -> some View {
+        Flaeche(configuration: configuration, aktiv: aktiv)
+    }
+
+    private struct Flaeche: View {
+        let configuration: ButtonStyleConfiguration
+        let aktiv: Bool
+        @State private var maus = false
+        @Environment(\.praxis) private var praxis
+
+        var body: some View {
+            let form = RoundedRectangle(cornerRadius: Radius.steuerelement)
+            configuration.label
+                .background(form.fill(aktiv ? praxis.farben.basis
+                        : (configuration.isPressed ? Farbe.linie : (maus ? Farbe.tabellenkopf : Farbe.flaeche))))
+                .overlay(form.strokeBorder(aktiv ? praxis.farben.dunkel : (maus ? Farbe.linieStark : Farbe.linie)))
+                .contentShape(Rectangle())
+                .onHover { maus = $0 }
+                .animation(Bewegung.kurz, value: maus)
+                .animation(Bewegung.kurz, value: aktiv)
+        }
     }
 }

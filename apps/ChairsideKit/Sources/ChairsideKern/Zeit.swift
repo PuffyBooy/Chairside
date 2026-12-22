@@ -72,6 +72,12 @@ public enum Zeit {
         kalender.isDate(d, inSameDayAs: jetzt)
     }
 
+    /// Minuten seit Mitternacht in Wiener Zeit: 09:30 → 570
+    public static func minuteDesTages(_ d: Date) -> Int {
+        let t = kalender.dateComponents([.hour, .minute], from: d)
+        return (t.hour ?? 0) * 60 + (t.minute ?? 0)
+    }
+
     /// Dauer in ganzen Minuten: „28 Min.“
     public static func minuten(ms: Int?) -> String? {
         guard let ms, ms > 0 else { return nil }

@@ -52,7 +52,7 @@ struct NeuerTerminAnsicht: View {
                                 }
                                 .contentShape(Rectangle())
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(ZeilenStil(radius: 6))
                         }
                         Button("Neue Patient:in anlegen …") { neuePerson = true }
                     }

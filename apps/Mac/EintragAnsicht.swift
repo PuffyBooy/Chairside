@@ -25,6 +25,7 @@ struct EintragAnsicht: View {
                     FehlerText(eintrag.fehler ?? nachhoeren.fehler)
                     ForEach(eintrag.offeneRueckfragen) { r in
                         RueckfrageBlock(rueckfrage: r, eintrag: eintrag, nachhoeren: nachhoeren)
+                            .transition(.opacity)
                     }
                     if let e = eintrag.entwurf {
                         felder(e)
@@ -116,6 +117,9 @@ struct EintragAnsicht: View {
             }
             if let h = eintrag.entwurf?.hinweis ?? b.hinweis {
                 infoBlock(h, art: .info)
+            }
+            if eintrag.entwurf == nil, b.zustand.aenderbar, eintrag.fehler == nil {
+                LadeAnzeige(true).frame(maxWidth: .infinity)
             }
         } else {
             ProgressView().frame(maxWidth: .infinity)
@@ -283,7 +287,7 @@ struct EintragAnsicht: View {
                 Text("Noch nicht bereit zur Freigabe.").foregroundStyle(Farbe.textGedaempft)
                 Spacer()
             }
-            if eintrag.aktionLaeuft { ProgressView().controlSize(.small) }
+            LadeAnzeige(eintrag.aktionLaeuft)
         }
         .padding(.horizontal, 24)
         .padding(.vertical, 16)
@@ -324,6 +328,7 @@ private struct RueckfrageBlock: View {
 
     @State private var freitext = ""
     @State private var freitextOffen = false
+    @FocusState private var freitextFokus: Bool
 
     private let art = BadgeArt.offen
 
@@ -367,7 +372,9 @@ private struct RueckfrageBlock: View {
                 knopf(rueckfrage.knopfTitel(k)) { await eintrag.beantworten(rueckfrage, art: .vorschlag, wert: k) }
             }
             if rueckfrage.erlaubtFreitext {
-                Button(rueckfrage.freitextBeschriftung) { freitextOffen.toggle() }
+                Button(rueckfrage.freitextBeschriftung) {
+                    withAnimation(Bewegung.mittel) { freitextOffen.toggle() }
+                }
                     .buttonStyle(SekundaerKnopfStil())
             } else {
                 knopf("Ja, stimmt so") { await eintrag.beantworten(rueckfrage, art: .bestaetigt) }
@@ -380,6 +387,8 @@ private struct RueckfrageBlock: View {
                 TextField(rueckfrage.freitextPlatzhalter, text: $freitext)
                     .textFieldStyle(.roundedBorder)
                     .frame(width: 220)
+                    .focused($freitextFokus)
+                    .onAppear { freitextFokus = true }
                     .onSubmit { senden() }
                 Button("Übernehmen") { senden() }
                     .buttonStyle(PrimaerKnopfStil())

@@ -1,6 +1,8 @@
 import ChairsideKern
+import ChairsideUI
 import Foundation
 import Observation
+import SwiftUI
 
 /// Aufgaben für die Assistenz (Zentrale). Sie entstehen bei der Freigabe aus dem Eintrag:
 /// „Kostenvoranschlag machen“, „Abdruck ins Labor“, „in drei Wochen Kontrolle“ (mit Terminvorschlag).
@@ -40,8 +42,12 @@ final class AufgabenModell {
         laedt = true
         defer { laedt = false }
         do {
-            offen = try await api.aufgaben()
-            if zeigeErledigte { erledigt = try await api.aufgaben(erledigt: true) }
+            let neu = try await api.aufgaben()
+            let fertig = zeigeErledigte ? try await api.aufgaben(erledigt: true) : erledigt
+            withAnimation(Bewegung.mittel) {
+                offen = neu
+                erledigt = fertig
+            }
             fehler = nil
         } catch {
             fehler = error.localizedDescription

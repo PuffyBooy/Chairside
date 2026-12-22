@@ -37,10 +37,9 @@ struct IPadAnmeldung: View {
             if let g = modell.gewaehlt {
                 VStack(spacing: 20) {
                     Text("Code für \(g.anzeigename) eingeben").font(.title3)
-                    PINPunkte(anzahl: modell.pin.count, laenge: AnmeldeModell.pinLaenge)
-                    if modell.laeuft {
-                        ProgressView()
-                    }
+                    PINPunkte(anzahl: modell.pin.count, laenge: AnmeldeModell.pinLaenge, fehlversuche: modell.fehlversuche)
+                    // Fester Platz, damit die Tasten beim Prüfen nicht springen
+                    LadeAnzeige(modell.laeuft)
                     FehlerText(modell.fehler)
                     Zifferntasten(groesse: 84, eingabe: modell.ziffer, loeschen: modell.loeschen)
                         .disabled(modell.laeuft)

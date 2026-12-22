@@ -224,7 +224,7 @@ private struct IPadRueckfrage: View {
         VStack(alignment: .leading, spacing: 14) {
             Label(rueckfrage.frage, systemImage: "exclamationmark.circle.fill")
                 .font(.title3.weight(.semibold))
-                .foregroundStyle(BadgeArt.offen.vordergrund)
+                .foregroundStyle(BadgeArt.offen.schrift)
             ForEach(Array(rueckfrage.zitate.enumerated()), id: \.offset) { _, z in
                 HStack(spacing: 10) {
                     Text("„\(z.zitat)“" + (z.zeit.map { " · bei \($0)" } ?? "")).italic().foregroundStyle(.secondary)
@@ -342,6 +342,7 @@ private struct IPadPINFreigabe: View {
     let freigeben: @MainActor (String) async -> String?
     @State private var pin = ""
     @State private var laeuft = false
+    @State private var fehlversuche = 0
     @State private var fehler: String?
     @Environment(\.dismiss) private var schliessen
 
@@ -352,8 +353,8 @@ private struct IPadPINFreigabe: View {
                     .font(.title3)
                     .multilineTextAlignment(.center)
                     .foregroundStyle(.secondary)
-                PINPunkte(anzahl: pin.count, laenge: AnmeldeModell.pinLaenge)
-                if laeuft { ProgressView() }
+                PINPunkte(anzahl: pin.count, laenge: AnmeldeModell.pinLaenge, fehlversuche: fehlversuche)
+                LadeAnzeige(laeuft)
                 FehlerText(fehler)
                 Zifferntasten(groesse: 84, eingabe: ziffer, loeschen: { if !pin.isEmpty { pin.removeLast() } })
                     .disabled(laeuft)
@@ -377,6 +378,7 @@ private struct IPadPINFreigabe: View {
             laeuft = false
             if let f {
                 fehler = f
+                fehlversuche += 1
                 pin = ""
             } else {
                 schliessen()

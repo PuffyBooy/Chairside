@@ -54,11 +54,19 @@ final class FreigabenModell {
         }
     }
 
+    /// Der gewählte Eintrag bleibt in der Liste, auch wenn er nicht mehr zum Filter passt: Wer unter
+    /// „Mit Rückfrage“ die letzte beantwortet, will genau diesen Eintrag gleich freigeben.
+    /// Erst wenn er übergeben ist, rückt der nächste nach.
     var gefiltert: [Behandlung] {
         let s = suche.trimmingCharacters(in: .whitespaces).lowercased()
         return behandlungen
-            .filter { passt($0, filter) }
+            .filter { passt($0, filter) || (s.isEmpty && $0.id == auswahl && ($0.zustand.aenderbar || $0.zustand.wartetAufEinfuegen)) }
             .filter { s.isEmpty || name(fuer: $0).lowercased().contains(s) }
+    }
+
+    func filtern(_ f: Filter) {
+        filter = f
+        auswahl = behandlungen.first { passt($0, f) }?.id
     }
 
     var zaehler: (offen: Int, rueckfrage: Int, heute: Int) {
@@ -119,7 +127,7 @@ final class FreigabenModell {
             eintrag = nil
             return
         }
-        let e = EintragModell(id: id, api: api, ich: ich, kontext: kontext(b))
+        let e = EintragModell(id: id, api: api, ich: ich, kontext: kontext(b), vorab: b)
         eintrag = e
         Task { await e.laden() }
     }
