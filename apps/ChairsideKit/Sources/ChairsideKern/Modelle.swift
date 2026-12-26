@@ -71,8 +71,8 @@ public struct Ich: Codable, Equatable, Sendable {
     public var istAdmin: Bool { rollen.contains("admin") }
 
     /// Rollenbezeichnung für die Seitenleiste.
-    public var rollenText: String {
-        if istArzt { return "Zahnärzt:in" }
+    public func rollenText(_ fach: Fach) -> String {
+        if istArzt { return fach.arztTitel }
         if istAssistenz { return "Assistenz" }
         if rollen.contains("verwaltung") { return "Verwaltung" }
         if istAdmin { return "Admin" }
@@ -136,13 +136,15 @@ public struct Benutzer: Codable, Identifiable, Hashable, Sendable {
     public var istArzt: Bool { rollen.contains("arzt") }
 
     /// „Zahnärzt:in, Admin“
-    public var rollenText: String { rollen.map(Benutzer.rollenName).joined(separator: ", ") }
+    public func rollenText(_ fach: Fach) -> String {
+        rollen.map { Benutzer.rollenName($0, fach) }.joined(separator: ", ")
+    }
 
     public static let alleRollen = ["arzt", "assistenz", "verwaltung", "admin"]
 
-    public static func rollenName(_ rolle: String) -> String {
+    public static func rollenName(_ rolle: String, _ fach: Fach) -> String {
         switch rolle {
-        case "arzt": return "Zahnärzt:in"
+        case "arzt": return fach.arztTitel
         case "assistenz": return "Assistenz"
         case "verwaltung": return "Verwaltung"
         case "admin": return "Admin"
@@ -195,6 +197,10 @@ public struct SystemKurz: Codable, Hashable, Sendable {
     public let version: String
     /// Server läuft als `chairside server testmodus`: Beispielgespräch statt Aufnahme möglich
     public var testmodus: Bool? = nil
+    /// Fachversion des Servers; ältere Server liefern sie nicht
+    public var fach: String? = nil
+
+    public var fachversion: Fach { Fach(roh: fach) }
 }
 
 /// Einwilligung zur Aufnahme erfassen (`POST /patienten/{id}/einwilligungen`).
@@ -310,6 +316,19 @@ public struct Beleg: Codable, Hashable, Sendable {
 public struct TextFeld: Codable, Hashable, Sendable {
     public let text: String
     public let belege: [Beleg]
+    /// Nur Anamnese der Urologie: `beschwerden`, `medikament`, `allergie`, `vorerkrankung` oder `sonstiges`
+    public var art: String? = nil
+
+    /// Überschrift einer Anamnese-Zeile, z. B. „Beschwerden“
+    public var anamneseTitel: String {
+        switch art {
+        case "beschwerden": return "Beschwerden"
+        case "medikament": return "Medikament"
+        case "allergie": return "Allergie"
+        case "vorerkrankung": return "Vorerkrankung"
+        default: return "Anamnese"
+        }
+    }
 }
 
 public struct Befund: Codable, Hashable, Sendable {
@@ -318,7 +337,26 @@ public struct Befund: Codable, Hashable, Sendable {
     public let beschreibung: String
     public let belege: [Beleg]
     /// Zahn nicht wörtlich im Satz, aus dem Gespräch davor übernommen (setzt die Prüfung am Server)
-    public var zahnAngenommen: Bool? = nil
+    public let zahnAngenommen: Bool?
+    // Urologie
+    public let untersuchung: String?
+    public let organ: String?
+    /// `links`, `rechts`, `beidseits` oder null (nicht gesagt)
+    public let seite: String?
+    public let messwerte: [Messwert]
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        zahnFdi = try c.decodeIfPresent(String.self, forKey: .zahnFdi)
+        flaechen = try c.decodeIfPresent([String].self, forKey: .flaechen) ?? []
+        beschreibung = try c.decode(String.self, forKey: .beschreibung)
+        belege = try c.decode([Beleg].self, forKey: .belege)
+        zahnAngenommen = try c.decodeIfPresent(Bool.self, forKey: .zahnAngenommen)
+        untersuchung = try c.decodeIfPresent(String.self, forKey: .untersuchung)
+        organ = try c.decodeIfPresent(String.self, forKey: .organ)
+        seite = try c.decodeIfPresent(String.self, forKey: .seite)
+        messwerte = try c.decodeIfPresent([Messwert].self, forKey: .messwerte) ?? []
+    }
 }
 
 public struct Anaesthesie: Codable, Hashable, Sendable {
@@ -336,7 +374,26 @@ public struct Therapie: Codable, Hashable, Sendable {
     public let beschreibung: String
     public let belege: [Beleg]
     /// wie bei `Befund`
-    public var zahnAngenommen: Bool? = nil
+    public let zahnAngenommen: Bool?
+    // Urologie
+    public let organ: String?
+    public let seite: String?
+    public let medikament: Medikament?
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        typ = try c.decode(String.self, forKey: .typ)
+        zahnFdi = try c.decodeIfPresent(String.self, forKey: .zahnFdi)
+        flaechen = try c.decodeIfPresent([String].self, forKey: .flaechen) ?? []
+        material = try c.decodeIfPresent(String.self, forKey: .material)
+        anaesthesie = try c.decodeIfPresent(Anaesthesie.self, forKey: .anaesthesie)
+        beschreibung = try c.decode(String.self, forKey: .beschreibung)
+        belege = try c.decode([Beleg].self, forKey: .belege)
+        zahnAngenommen = try c.decodeIfPresent(Bool.self, forKey: .zahnAngenommen)
+        organ = try c.decodeIfPresent(String.self, forKey: .organ)
+        seite = try c.decodeIfPresent(String.self, forKey: .seite)
+        medikament = try c.decodeIfPresent(Medikament.self, forKey: .medikament)
+    }
 }
 
 /// Aufklärungsprotokoll (Schema 1.1): was zu einem Thema besprochen wurde, jeweils mit Zitat.
@@ -464,11 +521,14 @@ public struct NichtZuordenbar: Codable, Hashable, Sendable {
 
 public struct Eintrag: Codable, Hashable, Sendable {
     public let schemaVersion: String
+    public let fach: Fach
     /// 2–3 Sätze oben im Eintrag (Schema 1.1)
     public let kurzfassung: TextFeld?
     public let anlass: TextFeld?
     public let anamneseAenderungen: [TextFeld]
     public let befunde: [Befund]
+    /// Nur Urologie: ausgesprochene Diagnosen
+    public let diagnosen: [Diagnose]
     public let therapie: [Therapie]
     public let aufklaerung: [Aufklaerung]
     public let folgetermin: Folgetermin?
@@ -479,10 +539,12 @@ public struct Eintrag: Codable, Hashable, Sendable {
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         schemaVersion = try c.decode(String.self, forKey: .schemaVersion)
+        fach = Fach(roh: try c.decodeIfPresent(String.self, forKey: .fach))
         kurzfassung = try c.decodeIfPresent(TextFeld.self, forKey: .kurzfassung)
         anlass = try c.decodeIfPresent(TextFeld.self, forKey: .anlass)
         anamneseAenderungen = try c.decode([TextFeld].self, forKey: .anamneseAenderungen)
         befunde = try c.decode([Befund].self, forKey: .befunde)
+        diagnosen = try c.decodeIfPresent([Diagnose].self, forKey: .diagnosen) ?? []
         therapie = try c.decode([Therapie].self, forKey: .therapie)
         aufklaerung = try c.decode([Aufklaerung].self, forKey: .aufklaerung)
         folgetermin = try c.decodeIfPresent(Folgetermin.self, forKey: .folgetermin)
@@ -535,14 +597,38 @@ public struct Rueckfrage: Codable, Identifiable, Hashable, Sendable {
     public let antwortArt: String?
     public let antwort: String?
 
-    /// Ob die Antwort ein Freitext sein darf, den der Server ins Feld übernimmt (Zahn, Flächen).
-    public var erlaubtFreitext: Bool { typ == "zahn_unklar" || typ == "flaeche_unklar" }
+    /// Ob die Antwort ein Freitext sein darf, den der Server ins Feld übernimmt (Zahn, Flächen, Messwert).
+    public var erlaubtFreitext: Bool { ["zahn_unklar", "flaeche_unklar", "wert_unklar"].contains(typ) }
 
     /// Beschriftung eines Antwortknopfs (Zustimmung: „Bedenkzeit erbeten“ statt `bedenkzeit`).
-    public func knopfTitel(_ knopf: String) -> String { typ == "zustimmung_unklar" ? Zustimmung.text(knopf) : knopf }
+    public func knopfTitel(_ knopf: String) -> String {
+        switch typ {
+        case "zustimmung_unklar": return Zustimmung.text(knopf)
+        case "diagnose_unklar": return Diagnose.sicherheitText(knopf)
+        case "seite_unklar": return knopf.prefix(1).uppercased() + knopf.dropFirst()
+        default: return knopf
+        }
+    }
+
+    /// Beschriftung für „so lassen“. Bei der Seite steht im Entwurf bewusst keine mehr, bis jemand antwortet.
+    public var bestaetigenTitel: String { typ == "seite_unklar" ? "Ohne Seitenangabe" : "Ja, stimmt so" }
 
     /// Beschriftung für den Freitext-Knopf.
-    public var freitextBeschriftung: String { typ == "zahn_unklar" ? "Anderer Zahn" : "Flächen angeben" }
+    public var freitextBeschriftung: String {
+        switch typ {
+        case "zahn_unklar": return "Anderer Zahn"
+        case "wert_unklar": return "Anderer Wert"
+        default: return "Flächen angeben"
+        }
+    }
+
+    public var freitextPlatzhalter: String {
+        switch typ {
+        case "zahn_unklar": return "Zahn nach FDI, z. B. 36"
+        case "wert_unklar": return "Zahl, z. B. 4,8"
+        default: return "Flächen, z. B. MOD"
+        }
+    }
 }
 
 /// Mögliche Antworten (`POST …/rueckfragen/{id}/antwort`).
@@ -573,6 +659,12 @@ public struct FreigabeErgebnis: Decodable, Sendable {
     public let freigabeId: String
     public let eintragSha256: String
     public let status: Behandlung
+}
+
+/// Briefentwurf an die Zuweiser:in (`GET …/arztbrief`, nur Urologie, erst nach der Freigabe).
+public struct Arztbrief: Decodable, Sendable {
+    public let behandlungId: String
+    public let text: String
 }
 
 public struct KarteiText: Decodable, Sendable {

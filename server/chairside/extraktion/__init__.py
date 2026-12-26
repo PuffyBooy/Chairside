@@ -13,6 +13,7 @@ from jsonschema import Draft202012Validator
 from chairside.config import Einstellungen
 from chairside.extraktion.llm import LlmFehler, Sprachmodell
 from chairside.extraktion.prompt import baue_prompt
+from chairside.fach import STANDARD, Fach, fach_von, lade_fach
 from chairside.modelle import Transkript
 from chairside.schemas import lade_schema
 
@@ -22,7 +23,13 @@ log = logging.getLogger(__name__)
 SCHEMA_VERSION = "1.1"
 
 
-def leerer_entwurf() -> dict[str, Any]:
+def leerer_entwurf(fach: str = STANDARD) -> dict[str, Any]:
+    if fach == "urologie":
+        return {**_leer(), "fach": "urologie", "diagnosen": []}
+    return _leer()
+
+
+def _leer() -> dict[str, Any]:
     return {
         "schema_version": SCHEMA_VERSION,
         "kurzfassung": None,
@@ -72,8 +79,9 @@ class ExtraktionsErgebnis:
     fehler: list[str] = field(default_factory=list)
 
 
-def validiere(entwurf: Any) -> list[str]:
-    v = Draft202012Validator(lade_schema("eintrag"))
+def validiere(entwurf: Any, fach: Fach | None = None) -> list[str]:
+    """Prüft gegen das Schema von `fach`; ohne Angabe gegen das Fach, das im Entwurf steht."""
+    v = Draft202012Validator(lade_schema((fach or fach_von(entwurf)).schema))
     return [
         f"{'/'.join(str(p) for p in f.absolute_path) or '(oben)'}: {f.message}"
         for f in v.iter_errors(entwurf)
@@ -82,8 +90,9 @@ def validiere(entwurf: Any) -> list[str]:
 
 def extrahiere(transkript: Transkript, llm: Sprachmodell, e: Einstellungen) -> ExtraktionsErgebnis:
     """Ungültig → einmal mit Fehlermeldung wiederholen → noch einmal ungültig → leerer Entwurf."""
-    system, nutzer = baue_prompt(transkript, e.glossar)
-    schema = lade_schema("eintrag")
+    fach = lade_fach(e.fach)
+    system, nutzer = baue_prompt(transkript, e.glossar, fach)
+    schema = lade_schema(fach.schema)
     fehler: list[str] = []
     t0 = time.perf_counter()
     for versuch in (1, 2):
@@ -101,8 +110,8 @@ def extrahiere(transkript: Transkript, llm: Sprachmodell, e: Einstellungen) -> E
             fehler = [f"Versuch {versuch}: {exc}"]
             log.warning("Extraktion Versuch %d fehlgeschlagen: %s", versuch, exc)
             continue
-        fehler = validiere(entwurf)
+        fehler = validiere(entwurf, fach)
         if not fehler:
             return ExtraktionsErgebnis(entwurf, True, versuch, time.perf_counter() - t0)
         log.warning("Extraktion Versuch %d ungültig: %s", versuch, fehler[:3])
-    return ExtraktionsErgebnis(leerer_entwurf(), False, 2, time.perf_counter() - t0, fehler)
+    return ExtraktionsErgebnis(leerer_entwurf(e.fach), False, 2, time.perf_counter() - t0, fehler)

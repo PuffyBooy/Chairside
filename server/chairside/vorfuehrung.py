@@ -22,6 +22,8 @@ from chairside.zeit import Uhr, iso
 BEISPIELE = Path(__file__).resolve().parents[2] / "beispiele"
 PIN_ARZT = "482916"
 PIN_ASSISTENZ = "735104"
+# Welcher Antwortknopf in der Vorführung gedrückt wird (passend zu den Beispielgesprächen)
+VORFUEHR_KNOPF = {"zahn_unklar": -1, "seite_unklar": 0, "diagnose_unklar": 1, "wert_unklar": 0}
 
 
 def _benutzer(admin: SimGeraet, anzeigename: str, kuerzel: str, rollen: list[str], pin: str) -> str:
@@ -52,6 +54,7 @@ def fuehre_durch(
     offen_lassen: bool = False,
     nur_termin: bool = False,
     termine: int = 1,
+    termin_min: int = 20,
 ) -> dict[str, Any]:
     uhr = uhr or Uhr()
     sag("1. Admin koppelt den Mac in der Zentrale und meldet sich mit PIN an")
@@ -91,15 +94,15 @@ def fuehre_durch(
     if not nur_termin:
         beginn += timedelta(minutes=5)
     termin = mac.post("/termine", {"patient_id": p["id"], "raum_id": raum, "behandler_id": arzt_id,
-                                   "beginn": iso(beginn), "ende": iso(beginn + timedelta(minutes=30)),
+                                   "beginn": iso(beginn), "ende": iso(beginn + timedelta(minutes=min(30, termin_min + 10))),
                                    "titel": "Kontrolle (Platzhalter)"})  # fmt: skip
     if nur_termin:
-        # Für eigene Aufnahmen in der App: freie Termine ab jetzt, alle 20 min, noch ohne Behandlung
+        # Für eigene Aufnahmen in der App: freie Termine ab jetzt, alle `termin_min` Minuten, noch ohne Behandlung
         ids = [termin["id"]]
         for i in range(1, termine):
-            weiterer = beginn + timedelta(minutes=20 * i)
+            weiterer = beginn + timedelta(minutes=termin_min * i)
             ids.append(mac.post("/termine", {"patient_id": p["id"], "raum_id": raum, "behandler_id": arzt_id,
-                                             "beginn": iso(weiterer), "ende": iso(weiterer + timedelta(minutes=20)),
+                                             "beginn": iso(weiterer), "ende": iso(weiterer + timedelta(minutes=termin_min)),
                                              "titel": "Kontrolle (Platzhalter)"})["id"])  # fmt: skip
         sag(f"   {len(ids)} freie(r) Termin(e) in Raum 1 ab {beginn:%H:%M}, bereit für die Aufnahme")
         mac.abmelden()
@@ -146,8 +149,8 @@ def fuehre_durch(
     for r in rf:
         if r["beantwortet"]:
             continue
-        if r["typ"] == "zahn_unklar" and r["knoepfe"]:
-            antwort = {"art": "vorschlag", "wert": r["knoepfe"][-1]}
+        if r["typ"] in VORFUEHR_KNOPF and r["knoepfe"]:
+            antwort = {"art": "vorschlag", "wert": r["knoepfe"][VORFUEHR_KNOPF[r["typ"]]]}
         else:
             antwort = {"art": "bestaetigt"}
         mac.post(f"/behandlungen/{bid}/rueckfragen/{r['id']}/antwort", antwort, idempotent=True)
@@ -161,6 +164,9 @@ def fuehre_durch(
     sag(f"   freigegeben, Hash {fg['eintrag_sha256'][:16]}…")
     text = mac.get(f"/behandlungen/{bid}/kartei-text")["text"]
     sag("   Kartei-Text zum Kopieren:\n" + "\n".join(f"     | {z}" for z in text.splitlines()))
+    if entwurf["inhalt"].get("fach") == "urologie":
+        brief = mac.get(f"/behandlungen/{bid}/arztbrief")["text"]
+        sag("   Arztbrief-Entwurf:\n" + "\n".join(f"     | {z}" for z in brief.splitlines()))
     aufgaben = ipad.get("/aufgaben")
     sag(f"   Aufgaben für die Assistenz (ohne Zitate): {len(aufgaben)}")
     for x in aufgaben:

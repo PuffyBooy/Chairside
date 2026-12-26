@@ -1,0 +1,622 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://chairside.local/schemas/eintrag-urologie.schema.json",
+  "title": "Chairside-Eintrag Urologie (Entwurf des Modells)",
+  "description": "Fachversion Urologie, gleicher Aufbau wie eintrag.schema.json. Diagnosen NUR, wenn die Ärztin/der Arzt sie im Gespräch ausgesprochen hat; bewusst KEIN Feld für Diagnosevorschlag, ICD-Code, Empfehlung, Prognose oder Risiko-Einschätzung. Feldliste ist ein Vorschlag, fachlich noch nicht geprüft.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "fach",
+    "kurzfassung",
+    "anlass",
+    "anamnese_aenderungen",
+    "befunde",
+    "diagnosen",
+    "therapie",
+    "aufklaerung",
+    "folgetermin",
+    "aufgaben",
+    "nicht_zuordenbar"
+  ],
+  "$defs": {
+    "beleg": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "abschnitt",
+        "zitat"
+      ],
+      "properties": {
+        "abschnitt": {
+          "type": "string",
+          "pattern": "^a-[0-9]{4}$"
+        },
+        "zitat": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "punkt": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "text",
+        "belege"
+      ],
+      "properties": {
+        "text": {
+          "type": "string"
+        },
+        "belege": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/beleg"
+          }
+        }
+      }
+    }
+  },
+  "properties": {
+    "schema_version": {
+      "const": "1.1"
+    },
+    "fach": {
+      "const": "urologie"
+    },
+    "kurzfassung": {
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "text",
+            "belege"
+          ],
+          "properties": {
+            "text": {
+              "type": "string",
+              "maxLength": 600
+            },
+            "belege": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/beleg"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "anlass": {
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "text",
+            "belege"
+          ],
+          "properties": {
+            "text": {
+              "type": "string"
+            },
+            "belege": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/beleg"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "anamnese_aenderungen": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "art",
+          "text",
+          "belege"
+        ],
+        "properties": {
+          "art": {
+            "type": "string",
+            "enum": [
+              "beschwerden",
+              "medikament",
+              "allergie",
+              "vorerkrankung",
+              "sonstiges"
+            ]
+          },
+          "text": {
+            "type": "string"
+          },
+          "belege": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/beleg"
+            }
+          }
+        }
+      }
+    },
+    "befunde": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "untersuchung",
+          "organ",
+          "seite",
+          "beschreibung",
+          "messwerte",
+          "belege"
+        ],
+        "properties": {
+          "untersuchung": {
+            "type": "string",
+            "enum": [
+              "klinisch",
+              "tastbefund",
+              "ultraschall",
+              "harnbefund",
+              "labor",
+              "harnflussmessung",
+              "zystoskopie",
+              "bildgebung",
+              "histologie",
+              "sonstiges"
+            ]
+          },
+          "organ": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "niere",
+              "harnleiter",
+              "blase",
+              "prostata",
+              "harnroehre",
+              "penis",
+              "hoden",
+              "nebenhoden",
+              "sonstiges",
+              null
+            ]
+          },
+          "seite": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "links",
+              "rechts",
+              "beidseits",
+              null
+            ]
+          },
+          "beschreibung": {
+            "type": "string"
+          },
+          "messwerte": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "name",
+                "wert",
+                "einheit"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "wert": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "einheit": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              }
+            }
+          },
+          "belege": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/beleg"
+            }
+          }
+        }
+      }
+    },
+    "diagnosen": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "text",
+          "seite",
+          "sicherheit",
+          "belege"
+        ],
+        "properties": {
+          "text": {
+            "type": "string"
+          },
+          "seite": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "links",
+              "rechts",
+              "beidseits",
+              null
+            ]
+          },
+          "sicherheit": {
+            "type": "string",
+            "enum": [
+              "gesichert",
+              "verdacht",
+              "ausgeschlossen",
+              "zustand_nach"
+            ]
+          },
+          "belege": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/beleg"
+            }
+          }
+        }
+      }
+    },
+    "therapie": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "typ",
+          "organ",
+          "seite",
+          "medikament",
+          "beschreibung",
+          "belege"
+        ],
+        "properties": {
+          "typ": {
+            "type": "string",
+            "enum": [
+              "medikament",
+              "katheter",
+              "instillation",
+              "injektion",
+              "zystoskopie",
+              "biopsie",
+              "eingriff",
+              "kontrolle",
+              "sonstiges"
+            ]
+          },
+          "organ": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "niere",
+              "harnleiter",
+              "blase",
+              "prostata",
+              "harnroehre",
+              "penis",
+              "hoden",
+              "nebenhoden",
+              "sonstiges",
+              null
+            ]
+          },
+          "seite": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "links",
+              "rechts",
+              "beidseits",
+              null
+            ]
+          },
+          "medikament": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "name",
+                  "dosierung",
+                  "dauer",
+                  "aktion"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "dosierung": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "dauer": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "aktion": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "enum": [
+                      "neu",
+                      "weiter",
+                      "geaendert",
+                      "abgesetzt",
+                      null
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          "beschreibung": {
+            "type": "string"
+          },
+          "belege": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/beleg"
+            }
+          }
+        }
+      }
+    },
+    "aufklaerung": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "thema",
+          "inhalt",
+          "risiken",
+          "alternativen",
+          "kosten",
+          "fragen",
+          "zustimmung",
+          "belege"
+        ],
+        "properties": {
+          "thema": {
+            "type": "string"
+          },
+          "inhalt": {
+            "type": "string"
+          },
+          "risiken": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/punkt"
+            }
+          },
+          "alternativen": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/punkt"
+            }
+          },
+          "kosten": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/punkt"
+            }
+          },
+          "fragen": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "frage",
+                "antwort",
+                "belege"
+              ],
+              "properties": {
+                "frage": {
+                  "type": "string"
+                },
+                "antwort": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "belege": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/beleg"
+                  }
+                }
+              }
+            }
+          },
+          "zustimmung": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "ergebnis",
+                  "belege"
+                ],
+                "properties": {
+                  "ergebnis": {
+                    "type": "string",
+                    "enum": [
+                      "zugestimmt",
+                      "abgelehnt",
+                      "bedenkzeit"
+                    ]
+                  },
+                  "belege": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/beleg"
+                    }
+                  }
+                }
+              }
+            ]
+          },
+          "belege": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/beleg"
+            }
+          }
+        }
+      }
+    },
+    "folgetermin": {
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "wann",
+            "zweck",
+            "belege"
+          ],
+          "properties": {
+            "wann": {
+              "type": "string"
+            },
+            "zweck": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "belege": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/beleg"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "aufgaben": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "art",
+          "text",
+          "frist",
+          "belege"
+        ],
+        "properties": {
+          "art": {
+            "type": "string",
+            "enum": [
+              "termin",
+              "kostenvoranschlag",
+              "labor",
+              "rezept",
+              "ueberweisung",
+              "rueckruf",
+              "sonstiges"
+            ]
+          },
+          "text": {
+            "type": "string"
+          },
+          "frist": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "belege": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/beleg"
+            }
+          }
+        }
+      }
+    },
+    "nicht_zuordenbar": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "abschnitt",
+          "zitat",
+          "grund"
+        ],
+        "properties": {
+          "abschnitt": {
+            "type": "string"
+          },
+          "zitat": {
+            "type": "string"
+          },
+          "grund": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

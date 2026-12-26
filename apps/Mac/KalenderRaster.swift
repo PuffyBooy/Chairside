@@ -9,8 +9,9 @@ struct KalenderRaster: View {
     let oeffnen: (TagesplanEintrag) -> Void
     @Environment(\.praxis) private var praxis
 
-    /// Höhe einer Minute: ein Termin mit 30 min hat Platz für Name und Art
-    private let proMinute: CGFloat = 1.8
+    /// Höhe einer Minute: ein Termin mit 30 min hat Platz für Name und Art. In der Urologie sind die Termine
+    /// kurz (10 min), darum mehr Höhe, sonst überdecken sich die Karten.
+    private var proMinute: CGFloat { modell.stamm.fach == .urologie ? 3 : 1.8 }
     private let zeitspalte: CGFloat = 60
 
     var body: some View {

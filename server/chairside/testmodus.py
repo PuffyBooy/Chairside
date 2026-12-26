@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import Any
 
 from chairside.config import Einstellungen
+from chairside.fach import STANDARD
 from chairside.kern import Kern
 
 ADMIN = "ADMIN"
@@ -28,7 +29,9 @@ RAUM = "Raum 1"
 def datenordner(e: Einstellungen, gewuenscht: str | None) -> Path:
     if gewuenscht:
         return Path(gewuenscht).resolve()
-    return (Path(e.server.daten_ordner).parent / "testmodus").resolve()
+    # Jedes Fach hat seinen eigenen Ordner, damit sich die Testdaten nicht mischen
+    name = "testmodus" if e.fach == STANDARD else f"testmodus-{e.fach}"
+    return (Path(e.server.daten_ordner).parent / name).resolve()
 
 
 def kopplungs_json(server: str, code: str, ca_sha256: str) -> str:
@@ -57,7 +60,7 @@ def testdaten(k: Kern, url: str, ca: Path, termine: int) -> dict[str, Any]:
         code = notfall_kopplungscode(k, ADMIN)
     with httpx.Client(base_url=url, verify=str(ca), timeout=120, trust_env=False) as c:
         return fuehre_durch(c, code, ADMIN, ADMIN_PIN, sag=lambda t: print(t, file=sys.stderr),
-                            nur_termin=True, termine=termine)  # fmt: skip
+                            nur_termin=True, termine=termine, termin_min=k.e.fachversion.termin_min)  # fmt: skip
 
 
 def starte(e: Einstellungen, daten: Path, neu: bool, termine: int) -> int:
@@ -102,6 +105,7 @@ def starte(e: Einstellungen, daten: Path, neu: bool, termine: int) -> int:
     print(
         "\n"
         "══════════ Chairside Testmodus ══════════\n"
+        f"Fach:         {e.fachversion.name}\n"
         f"Datenordner:  {k.daten}\n"
         f"Server:       {adresse} (hier am Mac: {lokal})\n"
         "\n"

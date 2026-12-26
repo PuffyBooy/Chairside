@@ -244,6 +244,14 @@ private struct IPadRueckfrage: View {
         .padding(.vertical, 8)
     }
 
+    private var tastatur: UIKeyboardType {
+        switch rueckfrage.typ {
+        case "zahn_unklar": return .numberPad
+        case "wert_unklar": return .decimalPad
+        default: return .asciiCapable
+        }
+    }
+
     @ViewBuilder private var antworten: some View {
         let spalten = [GridItem(.adaptive(minimum: 150), spacing: 12)]
         LazyVGrid(columns: spalten, alignment: .leading, spacing: 12) {
@@ -253,7 +261,7 @@ private struct IPadRueckfrage: View {
             if rueckfrage.erlaubtFreitext {
                 knopf(rueckfrage.freitextBeschriftung) { freitextOffen.toggle() }
             } else {
-                knopf("Ja, stimmt so", prominent: rueckfrage.knoepfe.isEmpty) { await eintrag.beantworten(rueckfrage, art: .bestaetigt) }
+                knopf(rueckfrage.bestaetigenTitel, prominent: rueckfrage.knoepfe.isEmpty) { await eintrag.beantworten(rueckfrage, art: .bestaetigt) }
             }
             knopf("Nicht dokumentieren") { await eintrag.beantworten(rueckfrage, art: .nichtDokumentieren) }
         }
@@ -263,7 +271,7 @@ private struct IPadRueckfrage: View {
                 TextField(rueckfrage.freitextPlatzhalter, text: $freitext)
                     .textFieldStyle(.roundedBorder)
                     .font(.title3)
-                    .keyboardType(rueckfrage.typ == "zahn_unklar" ? .numberPad : .asciiCapable)
+                    .keyboardType(tastatur)
                     .autocorrectionDisabled()
                     .textInputAutocapitalization(.characters)
                     .onSubmit(senden)

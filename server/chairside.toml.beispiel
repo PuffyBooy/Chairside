@@ -1,6 +1,9 @@
 # Kopieren nach server/chairside.toml und anpassen. Alles, was hier fehlt, hat einen Standardwert
 # (siehe chairside/config.py). Die Datei ist in .gitignore, weil sie pro Rechner verschieden ist.
 
+# Fachversion: "zahnmedizin" (Standard) oder "urologie" (docs/urologie.md). Ein Server läuft in genau einem Fach.
+fach = "zahnmedizin"
+
 [asr]
 # Mac: "mlx-whisper" oder "mlx-whisper-german"; Laptop mit NVIDIA: "faster-whisper"
 modell = "mlx-whisper"

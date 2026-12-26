@@ -47,6 +47,23 @@ enum Beispiel {
      "leistungen": [], "offene_rueckfragen": 0, "hinweis": null, "kartei_text": "Kurzfassung: Platzhalter"}
     """
 
+    /// Fachversion Urologie (Form wie beispiele/urologie-01.modellantwort.json)
+    static let entwurfUrologie = """
+    {"behandlung_id": "B3", "version": 1, "status": "bereit",
+     "inhalt": {"schema_version": "1.1", "fach": "urologie", "kurzfassung": null, "anlass": null,
+       "anamnese_aenderungen": [{"art": "beschwerden", "text": "kein Blut im Harn", "belege": []}],
+       "befunde": [{"untersuchung": "ultraschall", "organ": "niere", "seite": "links", "beschreibung": "Stein",
+                    "messwerte": [{"name": "Durchmesser", "wert": "6", "einheit": "mm"}], "belege": []},
+                   {"untersuchung": "sonstiges", "organ": null, "seite": null, "beschreibung": "unauffällig",
+                    "messwerte": [], "belege": []}],
+       "diagnosen": [{"text": "Platzhalter Diagnose", "seite": null, "sicherheit": "verdacht", "belege": []}],
+       "therapie": [{"typ": "medikament", "organ": null, "seite": null,
+                     "medikament": {"name": "Platzhalter B", "dosierung": "einmal täglich", "dauer": null, "aktion": "geaendert"},
+                     "beschreibung": "Medikament verordnet", "belege": []}],
+       "aufklaerung": [], "folgetermin": null, "aufgaben": [], "nicht_zuordenbar": []},
+     "leistungen": [], "offene_rueckfragen": 0, "hinweis": null, "kartei_text": "Platzhalter"}
+    """
+
     static let aufgaben = """
     [{"id": "A1", "behandlung_id": "B2", "art": "termin", "text": "Termin vereinbaren", "frist": "in drei, vier Wochen",
       "termin_von": "2027-02-01", "termin_bis": "2027-02-08", "status": "offen", "erledigt_am": null,
@@ -137,6 +154,50 @@ final class ModelleTests: XCTestCase {
         let t = try XCTUnwrap(JSONCoding.decoder.decode([TagesplanEintrag].self, from: Data(Beispiel.tagesplan.utf8)).first)
         XCTAssertEqual(t.letzteKurzfassung?.datum, "2027-01-11")
         XCTAssertEqual(Zeit.tag("2027-01-11"), "11.01.2027")
+    }
+
+    func testUrologieDekodieren() throws {
+        let e = try JSONCoding.decoder.decode(Entwurf.self, from: Data(Beispiel.entwurfUrologie.utf8)).inhalt
+        XCTAssertEqual(e.fach, .urologie)
+        XCTAssertEqual(e.befunde.map { $0.ort(ohneZahn: "Zahn ?") }, ["Ultraschall Niere links", ""])
+        XCTAssertEqual(e.befunde[0].messwerte.first?.text, "Durchmesser 6 mm")
+        XCTAssertEqual(e.diagnosen.first?.anzeigeText, "Verdacht auf Platzhalter Diagnose")
+        XCTAssertEqual(e.therapie.first?.ort(e.fach, ohneZahn: "Zahn ?"), "")
+        XCTAssertEqual(e.therapie.first?.medikament?.text, "Platzhalter B einmal täglich (geändert)")
+        let felder = e.bearbeitbareFelder
+        XCTAssertEqual(felder.map(\.titel), ["Beschwerden", "Befund Ultraschall Niere links", "Durchmesser", "Befund",
+                                             "Diagnose", "Therapie"])
+        XCTAssertEqual(felder[2].patch(neuerText: "7"), [["op": "replace", "path": "/befunde/0/messwerte/0/wert", "value": "7"]])
+        XCTAssertEqual(felder[4].pfad, "/diagnosen/0/text")
+    }
+
+    func testFachStandardIstZahnmedizin() throws {
+        let e = try JSONCoding.decoder.decode(Entwurf.self, from: Data(Beispiel.entwurf.utf8)).inhalt
+        XCTAssertEqual(e.fach, .zahnmedizin)
+        XCTAssertEqual(e.befunde.first?.ort(ohneZahn: "?"), "36 MO")
+        XCTAssertEqual(e.diagnosen, [])
+        let alt = try JSONCoding.decoder.decode(SystemKurz.self, from: Data(#"{"version": "1"}"#.utf8))
+        XCTAssertEqual(alt.fachversion, .zahnmedizin)
+        XCTAssertEqual(Benutzer.rollenName("arzt", alt.fachversion), "Zahnärzt:in")
+        let neu = try JSONCoding.decoder.decode(SystemKurz.self, from: Data(#"{"version": "1", "fach": "urologie"}"#.utf8))
+        XCTAssertEqual(Benutzer.rollenName("arzt", neu.fachversion), "Ärzt:in")
+        XCTAssertTrue(neu.fachversion.termindauern.contains(neu.fachversion.standarddauer))
+    }
+
+    func testUrologieRueckfragen() throws {
+        func frage(_ typ: String, _ knoepfe: String) throws -> Rueckfrage {
+            let json = #"{"id": "Q", "nr": 1, "typ": "\#(typ)", "regel": null, "feld": "befunde[0]", "frage": "Platzhalter", "#
+                + #""zitate": [], "knoepfe": \#(knoepfe), "beantwortet": false, "antwort_art": null, "antwort": null}"#
+            return try JSONCoding.decoder.decode(Rueckfrage.self, from: Data(json.utf8))
+        }
+        let seite = try frage("seite_unklar", #"["links", "rechts"]"#)
+        XCTAssertEqual(seite.knoepfe.map(seite.knopfTitel), ["Links", "Rechts"])
+        XCTAssertEqual(seite.bestaetigenTitel, "Ohne Seitenangabe")
+        let wert = try frage("wert_unklar", #"["4,8"]"#)
+        XCTAssertTrue(wert.erlaubtFreitext)
+        XCTAssertEqual(wert.freitextBeschriftung, "Anderer Wert")
+        let diagnose = try frage("diagnose_unklar", #"["verdacht", "zustand_nach"]"#)
+        XCTAssertEqual(diagnose.knoepfe.map(diagnose.knopfTitel), ["Verdacht", "Zustand nach"])
     }
 
     func testZustimmungsKnoepfe() throws {

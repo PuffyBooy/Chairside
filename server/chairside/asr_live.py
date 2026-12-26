@@ -166,7 +166,8 @@ class AsrLive:
         for i, ka in enumerate(fertig, start=nr0 + 1):
             a, e_ = int(ka.start * RATE), int(ka.ende * RATE)
             signal = audio.kanal(ka.kanal_index)[a:e_]
-            ktx = _kontext(self._glossar(k, bid), self._kontext.get((bid, ka.kanal_index), ""))
+            ktx = _kontext(self._glossar(k, bid), self._kontext.get((bid, ka.kanal_index), ""),
+                           k.e.fachversion.praxis_wort)  # fmt: skip
             erg = self.asr.transkribiere(signal, RATE, ktx, None)
             if erg.sprache not in k.e.asr.erlaubte_sprachen:
                 erg = self.asr.transkribiere(signal, RATE, ktx, k.e.asr.standard_sprache)
@@ -179,7 +180,7 @@ class AsrLive:
             )  # fmt: skip
             filtere(ab, k.e.asr)
             if ab.verworfen_grund is None:
-                normalisiere_abschnitt(ab)
+                normalisiere_abschnitt(ab, k.e.fachversion.zaehne)
                 self._kontext[(bid, ka.kanal_index)] = _letzter_satz(ab.text)
             neue.append(ab)
 

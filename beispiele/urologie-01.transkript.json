@@ -1,0 +1,23 @@
+{
+  "hinweis": "Erfundenes Rollenspiel (urologische Kontrolle, kurzer Termin). Keine echten Personen, Werte und Präparate erfunden.",
+  "abschnitte": [
+    {"sprecher": "arzt", "text": "Grüß Gott, was führt Sie zu mir?"},
+    {"sprecher": "patient", "text": "Ich muss in der Nacht dreimal aufs Klo und der Strahl ist schwächer geworden."},
+    {"sprecher": "arzt", "text": "Haben Sie Blut im Harn bemerkt?"},
+    {"sprecher": "patient", "text": "Nein, ich habe kein Blut im Harn gesehen."},
+    {"sprecher": "patient", "text": "Ich nehme jeden Tag Platzhalter A für den Blutdruck."},
+    {"sprecher": "arzt", "text": "Dann schauen wir mit dem Ultraschall. Die rechte Niere ist unauffällig."},
+    {"sprecher": "arzt", "text": "In der linken Niere sehe ich einen Stein mit sechs Millimeter, kein Harnstau."},
+    {"sprecher": "arzt", "text": "Die Prostata hat fünfundvierzig Milliliter, der Restharn ist achtzig Milliliter."},
+    {"sprecher": "arzt", "text": "Beim Tasten ist die Prostata weich und glatt."},
+    {"sprecher": "arzt", "text": "Ihr PSA ist vier Komma acht, vor einem Jahr war er drei Komma zwei."},
+    {"sprecher": "arzt", "text": "Das könnte eine gutartige Prostatavergrößerung sein."},
+    {"sprecher": "arzt", "text": "Ich verschreibe Ihnen Platzhalter B, null Komma vier Milligramm, einmal täglich am Abend."},
+    {"sprecher": "patient", "text": "Hat das Nebenwirkungen?"},
+    {"sprecher": "arzt", "text": "Es kann Ihnen am Anfang schwindlig werden, vor allem beim Aufstehen."},
+    {"sprecher": "patient", "text": "Gut, das probiere ich."},
+    {"sprecher": "arzt", "text": "Wegen dem Stein links schreibe ich eine Überweisung zum Röntgen."},
+    {"sprecher": "arzt", "text": "Kommen Sie in sechs Wochen zur Kontrolle, dann messen wir den Restharn noch einmal."},
+    {"sprecher": "patient", "text": "Passt, danke."}
+  ]
+}

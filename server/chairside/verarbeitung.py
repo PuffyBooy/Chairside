@@ -44,11 +44,11 @@ def transkript_aus_audio(
     return transkribiere(audio, erzeuge_vad(e.vad), asr, e), hinweise
 
 
-def transkript_aus_datei(pfad: Path) -> Transkript:
+def transkript_aus_datei(pfad: Path, zaehne: bool = True) -> Transkript:
     t = Transkript.aus_dict(json.loads(pfad.read_text(encoding="utf-8")))
     for a in t.abschnitte:
         if not a.text_norm:
-            normalisiere_abschnitt(a)
+            normalisiere_abschnitt(a, zaehne)
     return t
 
 
@@ -57,7 +57,7 @@ def verarbeite_transkript(
 ) -> Durchlauf:
     ex = extrahiere(transkript, llm, e)
     pr = pruefe(transkript, ex.entwurf, e, ex.erfolgreich)
-    leistungen = berechne_leistungen(pr.entwurf, lade_regeln(regel_ordner))
+    leistungen = berechne_leistungen(pr.entwurf, lade_regeln(regel_ordner, e.fach))
     return Durchlauf(transkript, ex, pr, leistungen, kartei_text(pr.entwurf, len(pr.rueckfragen)), [])
 
 

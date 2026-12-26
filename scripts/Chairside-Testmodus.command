@@ -44,7 +44,9 @@ if [[ "$llm" == ollama:* ]]; then
   fi
 fi
 
-uv run chairside server testmodus "$@" || {
+# Fachversion: leer = wie in chairside.toml (Standard Zahnmedizin). Chairside-Testmodus-Urologie.command setzt sie.
+fach="${CHAIRSIDE_FACH:-}"
+uv run chairside ${fach:+--fach "$fach"} server testmodus "$@" || {
   echo
   read -r -p "Der Server ist beendet (siehe oben). Enter zum Schließen …" _
 }

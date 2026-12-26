@@ -15,6 +15,7 @@ from pathlib import Path
 import httpx
 
 from chairside.config import lade_einstellungen
+from chairside.fach import FAECHER
 
 REPO = Path(__file__).resolve().parents[2]
 BERICHTE = REPO / "eval" / "berichte"
@@ -30,11 +31,11 @@ def _verarbeite(args: argparse.Namespace) -> int:
         verarbeite_transkript,
     )
 
-    e = lade_einstellungen(args.config)
+    e = lade_einstellungen(args.config, args.fach)
     eingabe: Path = args.eingabe
     hinweise: list[str] = []
     if eingabe.suffix == ".json":
-        t = transkript_aus_datei(eingabe)
+        t = transkript_aus_datei(eingabe, e.fachversion.zaehne)
     else:
         asr = erzeuge_asr(args.asr or e.asr.modell, e.asr.temperaturen, e.asr.max_compression_ratio)
         print(f"Spracherkennung mit {asr.name} …", file=sys.stderr)
@@ -57,7 +58,7 @@ def _transkribiere(args: argparse.Namespace) -> int:
     from chairside.pipeline.asr import erzeuge_asr
     from chairside.verarbeitung import transkript_aus_audio, transkript_text
 
-    e = lade_einstellungen(args.config)
+    e = lade_einstellungen(args.config, args.fach)
     asr = erzeuge_asr(args.asr or e.asr.modell, e.asr.temperaturen, e.asr.max_compression_ratio)
     t, hinweise = transkript_aus_audio(args.eingabe, asr, e)
     for h in hinweise:
@@ -70,7 +71,7 @@ def _transkribiere(args: argparse.Namespace) -> int:
 def _eval(args: argparse.Namespace) -> int:
     from chairside.eval.laeufe import eval_asr, eval_extraktion
 
-    e = lade_einstellungen(args.config)
+    e = lade_einstellungen(args.config, args.fach)
     if args.art == "asr":
         ziel = eval_asr(args.set, [m.strip() for m in args.modelle.split(",")], e, args.berichte)
     else:
@@ -98,7 +99,8 @@ def _kombiniere(args: argparse.Namespace) -> int:
 def _regeln(args: argparse.Namespace) -> int:
     from chairside.regeln import fuehre_regeltests_aus, lade_regeln
 
-    regeln = lade_regeln(args.ordner)
+    # Ohne eigenen Ordner: die Platzhalter-Sätze aller Fächer
+    regeln = lade_regeln(args.ordner) if args.ordner else [r for f in FAECHER for r in lade_regeln(fach=f)]
     fehler = fuehre_regeltests_aus(regeln)
     for f in fehler:
         print(f"ROT  {f}")
@@ -107,7 +109,7 @@ def _regeln(args: argparse.Namespace) -> int:
 
 
 def _einrichtung(args: argparse.Namespace) -> int:
-    e = lade_einstellungen(args.config)
+    e = lade_einstellungen(args.config, args.fach)
     ok = True
 
     def zeile(gut: bool, text: str, tipp: str = "") -> None:
@@ -168,6 +170,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument(
         "--config", type=Path, default=None, help="TOML-Datei (Standard: ./chairside.toml, falls vorhanden)"
     )
+    p.add_argument("--fach", choices=sorted(FAECHER), help="Fachversion (Standard: fach in der TOML-Datei)")
     p.add_argument("-v", "--ausfuehrlich", action="store_true")
     sub = p.add_subparsers(dest="befehl", required=True)
 
