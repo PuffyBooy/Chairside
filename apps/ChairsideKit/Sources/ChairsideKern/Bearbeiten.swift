@@ -21,18 +21,24 @@ public struct BearbeitbaresFeld: Identifiable, Hashable, Sendable {
 public extension Eintrag {
     /// Alle Textfelder in der Reihenfolge des Eintrags.
     var bearbeitbareFelder: [BearbeitbaresFeld] {
-        func zahn(_ fdi: String?, _ fl: [String]) -> String { [fdi ?? "?", fl.joined()].filter { !$0.isEmpty }.joined(separator: " ") }
+        func titel(_ name: String, _ ort: String) -> String { ort.isEmpty ? name : "\(name) \(ort)" }
         var f: [BearbeitbaresFeld] = []
         if let k = kurzfassung { f.append(.init(pfad: "/kurzfassung/text", titel: "Kurzfassung", text: k.text, belege: k.belege)) }
         if let a = anlass { f.append(.init(pfad: "/anlass/text", titel: "Anlass", text: a.text, belege: a.belege)) }
         for (i, a) in anamneseAenderungen.enumerated() {
-            f.append(.init(pfad: "/anamnese_aenderungen/\(i)/text", titel: "Anamnese", text: a.text, belege: a.belege))
+            f.append(.init(pfad: "/anamnese_aenderungen/\(i)/text", titel: a.anamneseTitel, text: a.text, belege: a.belege))
         }
         for (i, b) in befunde.enumerated() {
-            f.append(.init(pfad: "/befunde/\(i)/beschreibung", titel: "Befund \(zahn(b.zahnFdi, b.flaechen))", text: b.beschreibung, belege: b.belege))
+            f.append(.init(pfad: "/befunde/\(i)/beschreibung", titel: titel("Befund", b.ort(ohneZahn: "?")), text: b.beschreibung, belege: b.belege))
+            for (j, m) in b.messwerte.enumerated() {
+                f.append(.init(pfad: "/befunde/\(i)/messwerte/\(j)/wert", titel: m.name, text: m.wert, belege: b.belege))
+            }
+        }
+        for (i, d) in diagnosen.enumerated() {
+            f.append(.init(pfad: "/diagnosen/\(i)/text", titel: "Diagnose", text: d.text, belege: d.belege))
         }
         for (i, t) in therapie.enumerated() {
-            f.append(.init(pfad: "/therapie/\(i)/beschreibung", titel: "Therapie \(zahn(t.zahnFdi, t.flaechen))", text: t.beschreibung, belege: t.belege))
+            f.append(.init(pfad: "/therapie/\(i)/beschreibung", titel: titel("Therapie", t.ort(fach, ohneZahn: "?")), text: t.beschreibung, belege: t.belege))
         }
         for (i, a) in aufklaerung.enumerated() {
             f.append(.init(pfad: "/aufklaerung/\(i)/inhalt", titel: "Aufklärung \(a.thema)", text: a.inhalt, belege: a.belege))

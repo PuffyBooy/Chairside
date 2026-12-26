@@ -366,7 +366,7 @@ struct PersonenAnsicht: View {
                 Avatar(b.anzeigename, groesse: 32, stil: b.aktiv ? .akzent : .grau)
                 VStack(alignment: .leading, spacing: 2) {
                     Text("\(b.anzeigename) (\(b.kuerzel))").font(.body.weight(.medium))
-                    Text(b.rollenText).font(.callout).foregroundStyle(Farbe.textGedaempft)
+                    Text(b.rollenText(modell.stamm.fach)).font(.callout).foregroundStyle(Farbe.textGedaempft)
                 }
                 Spacer()
                 if !b.aktiv {
@@ -412,7 +412,7 @@ private struct NeuePersonAnsicht: View {
                 TextField("Name", text: $name, prompt: Text("z. B. Dr. Platzhalter C"))
                 TextField("Kürzel", text: $kuerzel, prompt: Text("z. B. DR-C (zum Anmelden)"))
                 Picker("Rolle", selection: $rolle) {
-                    ForEach(Benutzer.alleRollen, id: \.self) { r in Text(Benutzer.rollenName(r)).tag(r) }
+                    ForEach(Benutzer.alleRollen, id: \.self) { r in Text(Benutzer.rollenName(r, modell.stamm.fach)).tag(r) }
                 }
                 if rolle != "admin" {
                     Toggle("Darf zusätzlich verwalten (Admin)", isOn: $auchAdmin)

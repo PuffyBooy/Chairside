@@ -79,7 +79,7 @@ class Kern:
     @property
     def regeln(self) -> list[Regel]:
         if self._regeln is None:
-            self._regeln = lade_regeln(self.regel_ordner)
+            self._regeln = lade_regeln(self.regel_ordner, self.e.fach)
         return self._regeln
 
     def audio_pfad(self, behandlung_id: str) -> Path:

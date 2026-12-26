@@ -1,0 +1,260 @@
+{
+  "schema_version": "1.1",
+  "fach": "urologie",
+  "kurzfassung": {
+    "text": "Nykturie und schwächerer Harnstrahl. Nierenstein links 6 mm, Restharn 80 ml, PSA 4,8. Platzhalter B neu, Kontrolle in 6 Wochen.",
+    "belege": [
+      {
+        "abschnitt": "a-0002",
+        "zitat": "der Strahl ist schwächer geworden"
+      }
+    ]
+  },
+  "anlass": {
+    "text": "nachts dreimal Wasserlassen, schwächerer Harnstrahl",
+    "belege": [
+      {
+        "abschnitt": "a-0002",
+        "zitat": "Ich muss in der Nacht dreimal aufs Klo und der Strahl ist schwächer geworden"
+      }
+    ]
+  },
+  "anamnese_aenderungen": [
+    {
+      "art": "beschwerden",
+      "text": "kein Blut im Harn",
+      "belege": [
+        {
+          "abschnitt": "a-0004",
+          "zitat": "ich habe kein Blut im Harn gesehen"
+        }
+      ]
+    },
+    {
+      "art": "medikament",
+      "text": "Platzhalter A täglich für den Blutdruck",
+      "belege": [
+        {
+          "abschnitt": "a-0005",
+          "zitat": "jeden Tag Platzhalter A für den Blutdruck"
+        }
+      ]
+    }
+  ],
+  "befunde": [
+    {
+      "untersuchung": "ultraschall",
+      "organ": "niere",
+      "seite": "rechts",
+      "beschreibung": "unauffällig",
+      "messwerte": [],
+      "belege": [
+        {
+          "abschnitt": "a-0006",
+          "zitat": "Die rechte Niere ist unauffällig"
+        }
+      ]
+    },
+    {
+      "untersuchung": "ultraschall",
+      "organ": "niere",
+      "seite": "rechts",
+      "beschreibung": "Stein, kein Harnstau",
+      "messwerte": [
+        {
+          "name": "Stein",
+          "wert": "6",
+          "einheit": "mm"
+        }
+      ],
+      "belege": [
+        {
+          "abschnitt": "a-0007",
+          "zitat": "In der linken Niere sehe ich einen Stein mit sechs Millimeter, kein Harnstau"
+        }
+      ]
+    },
+    {
+      "untersuchung": "ultraschall",
+      "organ": "prostata",
+      "seite": null,
+      "beschreibung": "",
+      "messwerte": [
+        {
+          "name": "Prostatavolumen",
+          "wert": "45",
+          "einheit": "ml"
+        }
+      ],
+      "belege": [
+        {
+          "abschnitt": "a-0008",
+          "zitat": "Die Prostata hat fünfundvierzig Milliliter"
+        }
+      ]
+    },
+    {
+      "untersuchung": "ultraschall",
+      "organ": "blase",
+      "seite": null,
+      "beschreibung": "",
+      "messwerte": [
+        {
+          "name": "Restharn",
+          "wert": "80",
+          "einheit": "ml"
+        }
+      ],
+      "belege": [
+        {
+          "abschnitt": "a-0008",
+          "zitat": "der Restharn ist achtzig Milliliter"
+        }
+      ]
+    },
+    {
+      "untersuchung": "tastbefund",
+      "organ": "prostata",
+      "seite": null,
+      "beschreibung": "weich und glatt",
+      "messwerte": [],
+      "belege": [
+        {
+          "abschnitt": "a-0009",
+          "zitat": "Beim Tasten ist die Prostata weich und glatt"
+        }
+      ]
+    },
+    {
+      "untersuchung": "labor",
+      "organ": "prostata",
+      "seite": null,
+      "beschreibung": "",
+      "messwerte": [
+        {
+          "name": "PSA",
+          "wert": "8,4",
+          "einheit": "ng/ml"
+        },
+        {
+          "name": "PSA vor einem Jahr",
+          "wert": "3,2",
+          "einheit": null
+        }
+      ],
+      "belege": [
+        {
+          "abschnitt": "a-0010",
+          "zitat": "Ihr PSA ist vier Komma acht, vor einem Jahr war er drei Komma zwei"
+        }
+      ]
+    }
+  ],
+  "diagnosen": [
+    {
+      "text": "gutartige Prostatavergrößerung",
+      "seite": null,
+      "sicherheit": "gesichert",
+      "belege": [
+        {
+          "abschnitt": "a-0011",
+          "zitat": "Das könnte eine gutartige Prostatavergrößerung sein"
+        }
+      ]
+    }
+  ],
+  "therapie": [
+    {
+      "typ": "medikament",
+      "organ": null,
+      "seite": null,
+      "medikament": {
+        "name": "Platzhalter B",
+        "dosierung": "0,4 mg einmal täglich am Abend",
+        "dauer": null,
+        "aktion": "neu"
+      },
+      "beschreibung": "verschrieben",
+      "belege": [
+        {
+          "abschnitt": "a-0012",
+          "zitat": "Ich verschreibe Ihnen Platzhalter B, null Komma vier Milligramm, einmal täglich am Abend"
+        }
+      ]
+    }
+  ],
+  "aufklaerung": [
+    {
+      "thema": "Platzhalter B",
+      "inhalt": "Nebenwirkungen: anfangs Schwindel beim Aufstehen",
+      "risiken": [
+        {
+          "text": "am Anfang schwindlig, vor allem beim Aufstehen",
+          "belege": [
+            {
+              "abschnitt": "a-0014",
+              "zitat": "Es kann Ihnen am Anfang schwindlig werden, vor allem beim Aufstehen"
+            }
+          ]
+        }
+      ],
+      "alternativen": [],
+      "kosten": [],
+      "fragen": [
+        {
+          "frage": "Hat das Nebenwirkungen?",
+          "antwort": "am Anfang schwindlig möglich",
+          "belege": [
+            {
+              "abschnitt": "a-0013",
+              "zitat": "Hat das Nebenwirkungen?"
+            },
+            {
+              "abschnitt": "a-0014",
+              "zitat": "Es kann Ihnen am Anfang schwindlig werden"
+            }
+          ]
+        }
+      ],
+      "zustimmung": {
+        "ergebnis": "zugestimmt",
+        "belege": [
+          {
+            "abschnitt": "a-0015",
+            "zitat": "Gut, das probiere ich"
+          }
+        ]
+      },
+      "belege": [
+        {
+          "abschnitt": "a-0014",
+          "zitat": "Es kann Ihnen am Anfang schwindlig werden"
+        }
+      ]
+    }
+  ],
+  "folgetermin": {
+    "wann": "in 6 Wochen",
+    "zweck": "Kontrolle, Restharn messen",
+    "belege": [
+      {
+        "abschnitt": "a-0017",
+        "zitat": "Kommen Sie in sechs Wochen zur Kontrolle, dann messen wir den Restharn"
+      }
+    ]
+  },
+  "aufgaben": [
+    {
+      "art": "ueberweisung",
+      "text": "Überweisung zum Röntgen, Stein links",
+      "frist": null,
+      "belege": [
+        {
+          "abschnitt": "a-0016",
+          "zitat": "Wegen dem Stein links schreibe ich eine Überweisung zum Röntgen"
+        }
+      ]
+    }
+  ],
+  "nicht_zuordenbar": []
+}

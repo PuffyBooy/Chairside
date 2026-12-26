@@ -33,6 +33,8 @@ public final class EintragModell: Identifiable {
     public private(set) var entwurf: Entwurf?
     public private(set) var rueckfragen: [Rueckfrage] = []
     public private(set) var kartei: KarteiText?
+    /// Briefentwurf an die Zuweiser:in, nach der Freigabe (nur Urologie)
+    public private(set) var arztbrief: String?
     public private(set) var aktionLaeuft = false
     public var fehler: String?
 
@@ -84,6 +86,7 @@ public final class EintragModell: Identifiable {
                 rueckfragen = (try? await api.rueckfragen(id)) ?? []
                 if z.wartetAufEinfuegen || z.erledigt {
                     kartei = try? await api.karteiText(id)
+                    if entwurf?.inhalt.fach == .urologie { arztbrief = try? await api.arztbrief(id).text }
                 }
             }
             fehler = nil
@@ -205,8 +208,6 @@ public extension Rueckfrage {
         default: return antwort ?? "Beantwortet"
         }
     }
-
-    var freitextPlatzhalter: String { typ == "zahn_unklar" ? "Zahn nach FDI, z. B. 36" : "Flächen, z. B. MOD" }
 }
 
 /// Zeilen für die Anzeige des Eintrags (Feldname, Text, Zitate). Gleich auf Mac und iPad.
@@ -225,7 +226,7 @@ public extension Eintrag {
     /// Alle Felder in der Reihenfolge des Mockups, mit Zusatzangaben (Material, Anästhesie).
     var anzeige: [AnzeigeZeile] {
         let felder = Dictionary(uniqueKeysWithValues: bearbeitbareFelder.map { ($0.pfad, $0) })
-        func zahn(_ fdi: String?, _ fl: [String]) -> String { [fdi ?? "Zahn ?", fl.joined()].filter { !$0.isEmpty }.joined(separator: " ") }
+        func teile(_ t: [String?], _ trenner: String = " · ") -> String { t.compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: trenner) }
         let annahmen = Dictionary(uniqueKeysWithValues: zahnAnnahmen.map { ($0.pfad, $0) })
         func annahme(_ pfad: String) -> ZahnAnnahme? { annahmen[pfad] }
         var z: [AnzeigeZeile] = []
@@ -235,21 +236,28 @@ public extension Eintrag {
         if let a = anlass { z.append(.init(id: "/anlass/text", titel: "Anlass", text: a.text, belege: a.belege, feld: felder["/anlass/text"])) }
         for (i, a) in anamneseAenderungen.enumerated() {
             let p = "/anamnese_aenderungen/\(i)/text"
-            z.append(.init(id: p, titel: "Anamnese", text: a.text, belege: a.belege, feld: felder[p]))
+            z.append(.init(id: p, titel: "Anamnese", text: a.art == nil || a.art == "sonstiges" ? a.text : "\(a.anamneseTitel): \(a.text)",
+                           belege: a.belege, feld: felder[p]))
         }
         for (i, b) in befunde.enumerated() {
             let p = "/befunde/\(i)/beschreibung"
-            z.append(.init(id: p, titel: "Befund", text: "\(zahn(b.zahnFdi, b.flaechen)) · \(b.beschreibung)", belege: b.belege, feld: felder[p],
+            z.append(.init(id: p, titel: "Befund", text: teile([b.ort(ohneZahn: "Zahn ?"), b.beschreibung]), belege: b.belege, feld: felder[p],
                            zahnAnnahme: annahme("/befunde/\(i)")))
+            // Messwerte einzeln, damit sich jede Zahl für sich ausbessern lässt (Zitat steht beim Befund darüber)
+            for (j, m) in b.messwerte.enumerated() {
+                let pp = "/befunde/\(i)/messwerte/\(j)/wert"
+                z.append(.init(id: pp, titel: "Befund", text: m.text, belege: [], feld: felder[pp]))
+            }
+        }
+        for (i, d) in diagnosen.enumerated() {
+            let p = "/diagnosen/\(i)/text"
+            z.append(.init(id: p, titel: "Diagnose", text: d.anzeigeText, belege: d.belege, feld: felder[p]))
         }
         for (i, t) in therapie.enumerated() {
             let p = "/therapie/\(i)/beschreibung"
-            var teile = ["\(zahn(t.zahnFdi, t.flaechen)) \(t.beschreibung)"]
-            if let m = t.material { teile.append(m) }
-            if let an = t.anaesthesie {
-                teile.append((["Anästhesie"] + [an.art, an.praeparat, an.menge].compactMap { $0 }).joined(separator: " "))
-            }
-            z.append(.init(id: p, titel: "Therapie", text: teile.joined(separator: " · "), belege: t.belege, feld: felder[p],
+            let anaesthesie = t.anaesthesie.map { teile(["Anästhesie", $0.art, $0.praeparat, $0.menge], " ") }
+            let text = teile([teile([t.ort(fach, ohneZahn: "Zahn ?"), t.beschreibung], " "), t.material, anaesthesie, t.medikament?.text])
+            z.append(.init(id: p, titel: "Therapie", text: text, belege: t.belege, feld: felder[p],
                            zahnAnnahme: annahme("/therapie/\(i)")))
         }
         for (i, a) in aufklaerung.enumerated() {

@@ -76,6 +76,8 @@ Danach geht alles in der Mac-App, ohne Terminal:
 - **Ohne Mikro**: im Kalender einen Termin mit Einwilligung anklicken, **Beispielgespräch einspielen**. Der Server nimmt dann ein Rollenspiel-Transkript aus `beispiele/` statt einer Aufnahme; Entwurf und Rückfragen entstehen wie nach einer echten Aufnahme (braucht also das lokale LLM). Danach unter **Freigaben** prüfen und freigeben. Den Knopf gibt es nur, wenn der Server im Testmodus läuft (`POST /test/beispielgespraech`, sonst 404).
 - War die App vorher mit einem anderen Datenordner gekoppelt: in den Einstellungen „Gerät entkoppeln“.
 
+**Urologie ausprobieren:** statt dessen `scripts/Chairside-Testmodus-Urologie.command` doppelklicken und die App neu koppeln, siehe [urologie.md](urologie.md).
+
 Die einzelnen Schritte unten braucht man nur noch für den echten Server.
 
 ## Server für die Apps vorbereiten

@@ -136,7 +136,7 @@ class BehandlungAnfrage(BaseModel):
 
 class BeispielAnfrage(BaseModel):
     termin_id: str
-    beispiel: str = Field(default="rollenspiel-01", pattern=r"^rollenspiel-\d{2}$")
+    beispiel: str | None = Field(default=None, pattern=r"^(rollenspiel|urologie)-\d{2}$")
 
 
 class BausteinAnfrage(BaseModel):
@@ -191,7 +191,7 @@ def erzeuge_app(
     app = FastAPI(
         title="Chairside API",
         version=__version__,
-        description="Zentralserver einer Zahnarztpraxis. Nur im Praxis-LAN, nur gekoppelte Geräte.",
+        description="Zentralserver einer Ordination. Nur im Praxis-LAN, nur gekoppelte Geräte.",
     )
     app.state.kern = k
 
@@ -456,7 +456,7 @@ def erzeuge_app(
         from chairside.asr_live import rueckstau_s
         from chairside.tls import zertifikat_ablauf
 
-        kurz = {"version": __version__, "zeit": kk.uhr.iso(), "testmodus": testmodus}
+        kurz = {"version": __version__, "zeit": kk.uhr.iso(), "testmodus": testmodus, "fach": kk.e.fach}
         if not s.hat("admin"):
             return kurz  # Kurzfassung für alle (Plan 5.2)
         platte = shutil.disk_usage(kk.daten)
@@ -588,7 +588,7 @@ def erzeuge_app(
             raise nicht_gefunden("Testmodus")
         from chairside.vorfuehrung import BEISPIELE
 
-        datei = BEISPIELE / f"{a.beispiel}.transkript.json"
+        datei = BEISPIELE / f"{a.beispiel or kk.e.fachversion.beispiel}.transkript.json"
         if not datei.is_file():
             raise nicht_gefunden("Beispiel")
         b = behandlung.anlegen(kk, s, termin_id=a.termin_id, patient_id=None, behandler_id=None, raum_id=None)
@@ -681,6 +681,11 @@ def erzeuge_app(
     @app.get(PREFIX + "/behandlungen/{bid}/kartei-text", tags=["Freigabe"])
     def kartei_text(bid: str, kk: K, s: S) -> dict[str, Any]:
         return behandlung.kartei(kk, s, bid)
+
+    @app.get(PREFIX + "/behandlungen/{bid}/arztbrief", tags=["Freigabe"])
+    def arztbrief(bid: str, kk: K, s: S) -> dict[str, Any]:
+        """Briefentwurf an die Zuweiser:in aus dem freigegebenen Eintrag (nur Fächer mit Arztbrief)."""
+        return behandlung.arztbrief(kk, s, bid)
 
     @app.post(PREFIX + "/behandlungen/{bid}/uebergabe/bestaetigen", tags=["Freigabe"])
     def uebergabe_bestaetigen(bid: str, kk: K, s: S, key: IK = None) -> dict[str, Any]:

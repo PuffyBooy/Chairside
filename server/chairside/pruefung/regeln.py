@@ -6,6 +6,12 @@ V16 Sprecherrollen im Aufklärungsprotokoll (Risiken/Alternativen von der Ärzti
     von der Patientin, Aufträge nicht nur von der Patientin),
 V17 jede Zahl in Kosten, Fristen, Fragen, Anamnese steht so im Zitat,
 V18 ein Folgetermin ohne Termin-Aufgabe bekommt eine (abgeleitet, keine Rückfrage).
+
+Nur Urologie (Bausteine in `pruefung/urologie.py`):
+V19 Seite (links/rechts/beidseits) steht so im Zitat, paarige Organe haben eine Seite,
+V20 Messwerte: Wert steht im Zitat und gehört dort zu diesem Namen, Einheit nur wenn gesagt,
+V21 Sicherheit einer Diagnose (gesichert, Verdacht, ausgeschlossen) passt zum Wortlaut,
+V22 eine Verneinung ging nicht verloren. V17 prüft hier zusätzlich alle Felder und Kommazahlen genau.
 """
 
 from __future__ import annotations
@@ -19,8 +25,10 @@ from typing import Any
 from rapidfuzz import fuzz
 
 from chairside.config import Einstellungen
+from chairside.fach import lade_fach
 from chairside.modelle import Abschnitt, Annotation, Rueckfrage, Transkript
 from chairside.normalisierung import flaechen_passen, ist_gueltige_fdi
+from chairside.pruefung import urologie as uro
 from chairside.pruefung.texte import (
     AUFTRAGSVERBEN,
     KURZFASSUNG_META,
@@ -43,13 +51,27 @@ SPRECHER_PFLICHT = {
     "frage": ({"patient"}, "Patient:in"),
     "aufgabe": ({"arzt", "assistenz"}, "Ärztin/Arzt oder Assistenz"),
 }
+# Felder mit Zitat- und Zahlenpflicht, die es nur in der Urologie gibt bzw. die dort auch zählen
+ZAHL_PFLICHT_URO = ZAHL_PFLICHT | {"anlass", "befund", "therapie", "diagnose", "aufklaerung"}
 ZUSTIMMUNG_KNOEPFE = ["zugestimmt", "abgelehnt", "bedenkzeit"]
+
+
+def _messwerte(d: dict[str, Any]) -> list[str]:
+    return [
+        " ".join(str(x) for x in (m.get("name"), m.get("wert"), m.get("einheit")) if x)
+        for m in d.get("messwerte") or []
+    ]
+
+
+def _medikament(d: dict[str, Any]) -> list[Any]:
+    m = d.get("medikament") or {}
+    return [m.get("name"), m.get("dosierung"), m.get("dauer")]
 
 
 @dataclass
 class Feld:
     pfad: str
-    # anlass, anamnese, befund, therapie, aufklaerung, folgetermin, kurzfassung, aufgabe,
+    # anlass, anamnese, befund, diagnose, therapie, aufklaerung, folgetermin, kurzfassung, aufgabe,
     # und im Aufklärungsprotokoll: risiko, alternative, kosten, frage, zustimmung
     art: str
     daten: dict[str, Any]
@@ -63,8 +85,9 @@ class Feld:
             "anlass": [d.get("text")],
             "kurzfassung": [d.get("text")],
             "anamnese": [d.get("text")],
-            "befund": [d.get("beschreibung")],
-            "therapie": [d.get("beschreibung"), d.get("material")],
+            "befund": [d.get("beschreibung"), *_messwerte(d)],
+            "diagnose": [d.get("text")],
+            "therapie": [d.get("beschreibung"), d.get("material"), *_medikament(d)],
             "aufklaerung": [ueberschrift],
             "risiko": [d.get("text")],
             "alternative": [d.get("text")],
@@ -113,6 +136,7 @@ def _felder(entwurf: dict[str, Any]) -> list[Feld]:
     for schluessel, art in (
         ("anamnese_aenderungen", "anamnese"),
         ("befunde", "befund"),
+        ("diagnosen", "diagnose"),
         ("therapie", "therapie"),
     ):
         for i, d in enumerate(entwurf.get(schluessel) or []):
@@ -157,6 +181,9 @@ class Pruefer:
     def __init__(self, transkript: Transkript, e: Einstellungen) -> None:
         self.t = transkript
         self.e = e.pruefung
+        self.fach = lade_fach(e.fach)
+        self.uro = self.fach.id == "urologie"
+        self.synonyme = {**SYNONYME, **self.fach.synonyme}
         self.glossar = [g.lower() for g in e.glossar]
         self.abschnitte = transkript.gueltige()
         self.index = {a.id: i for i, a in enumerate(self.abschnitte)}
@@ -278,8 +305,9 @@ class Pruefer:
                 "V3", "formulierung_pruefen", f"Stimmt die Formulierung „{f.text()}“?", f.pfad, gueltig
             )
 
-        if f.art in ("befund", "therapie"):
-            self.pruefe_zahn(f, gueltig, quellen)
+        if f.art in ("befund", "therapie", "diagnose"):
+            if self.fach.zaehne:
+                self.pruefe_zahn(f, gueltig, quellen)
             # V6 Befund/Therapie braucht Beleg der Ärztin / des Arztes
             if not any(a.sprecher == "arzt" for a in quellen):
                 self.frage(
@@ -298,21 +326,102 @@ class Pruefer:
                     ["Ärztin/Arzt", "Patient:in", "Assistenz"],
                 )
 
-        self.pruefe_sprecher_und_zahlen(f, gueltig, quellen)
+        self.pruefe_sprecher_und_zahlen(f, gueltig, quellen, deck_belege)
+        if self.uro:
+            self.pruefe_urologie(f, gueltig)
 
         # V10 niedrige ASR-Sicherheit bei Zahn, Material, Präparat
         kritisch = (
             f.daten.get("zahn_fdi")
             or f.daten.get("material")
             or (f.daten.get("anaesthesie") or {}).get("praeparat")
+            or f.daten.get("messwerte")
+            or f.daten.get("medikament")
+            or f.daten.get("seite")
         )
         if kritisch and any(
             a.avg_logprob is not None and a.avg_logprob < self.e.asr_unsicher_logprob for a in quellen
         ):
             self.frage("V10", "asr_unsicher", "Schlecht verständlich. Bitte nachhören.", f.pfad, gueltig)
 
+    def pruefe_urologie(self, f: Feld, gueltig: list[dict[str, Any]]) -> None:
+        d = f.daten
+        zitate = [str(b["zitat"]) for b in gueltig]
+        zitat = " ".join(zitate)
+        # V19 Seite. Eine falsche Seite ist der gefährlichste stille Fehler, darum streng: nicht eindeutig
+        # gesagt → keine Seite und eine Rückfrage. Gibt es kein eigenes Feld, wird der Text geprüft.
+        im_text = uro.seiten_in(f.text())
+        if "seite" in d:
+            seite = d.get("seite")
+            gesagt = uro.seiten_in(zitat)
+            if seite is None and len(gesagt) == 1 and d.get("organ") in uro.PAARIG:
+                seite = d["seite"] = next(iter(gesagt))
+                self.ausgeloest["V19_uebernommen"] += 1
+            falsch = seite is not None and not uro.seite_belegt(seite, zitat)
+            widerspruch = bool(im_text) and im_text != {seite}
+            fehlt = seite is None and uro.braucht_seite(d.get("organ"), f"{f.text()} {zitat}")
+            if falsch or widerspruch or fehlt:
+                d["seite"] = None
+                knoepfe = [x for x in uro.SEITEN if x in gesagt] if len(gesagt) > 1 else list(uro.SEITEN)
+                self.frage("V19", "seite_unklar", f"Welche Seite? „{f.text()}“", f.pfad, gueltig, knoepfe)
+        elif f.art not in ("zustimmung", "kurzfassung") and not all(
+            uro.seite_belegt(x, zitat) for x in im_text
+        ):
+            self.frage(
+                "V19", "formulierung_pruefen",
+                f"{' / '.join(sorted(im_text))} ist im Zitat nicht eindeutig: „{f.text()}“. Stimmt die Seite?",
+                f.pfad, gueltig,
+            )  # fmt: skip
+        # V20 Messwerte
+        namen = [
+            str(m.get("name"))
+            for x in self.felder
+            if x.art == "befund"
+            for m in x.daten.get("messwerte") or []
+        ]
+        messwerte = d.get("messwerte") or []
+        for nr, m in enumerate(messwerte):
+            if m.get("einheit") and not uro.einheit_belegt(m["einheit"], zitat):
+                m["einheit"] = None  # nicht gesagt, also nicht dokumentieren
+                self.ausgeloest["V20_einheit"] += 1
+            name, wert = str(m["name"]), str(m["wert"])
+            werte = [w for z in zitate for _, w in uro.werte_mit_position(z)]
+            pfad = f"{f.pfad}.messwerte[{nr}]"
+            andere = {w for x in messwerte if x is not m for w in uro.werte_in(str(x["wert"]))}
+            if not uro.werte_in(wert) <= set(werte):
+                # Knöpfe: Werte aus dem Zitat, die nicht schon zu einem anderen Messwert gehören
+                knoepfe = [w for w in dict.fromkeys(werte) if w not in andere]
+                self.frage(
+                    "V20", "wert_unklar",
+                    f"{name}: {wert} steht so nicht im Zitat. Welcher Wert stimmt?", pfad, gueltig, knoepfe,
+                )  # fmt: skip
+            elif self.deckung(name, _vergleichstext(zitat), set()) < 0.5 or uro.wert_vertauscht(
+                name, wert, namen, zitate
+            ):
+                self.frage(
+                    "V20", "wert_unklar", f"Gehört {wert} zu „{name}“? Welcher Wert stimmt?",
+                    pfad, gueltig, list(dict.fromkeys(werte)),
+                )  # fmt: skip
+        # V21 Sicherheit der Diagnose
+        if f.art == "diagnose" and not uro.sicherheit_belegt(d["sicherheit"], zitat):
+            self.frage(
+                "V21", "diagnose_unklar",
+                f"„{f.text()}“ steht als {d['sicherheit'].replace('_', ' ')} im Entwurf. Wie war es gemeint?",
+                f.pfad, gueltig, list(uro.SICHERHEITEN),
+            )  # fmt: skip
+        # V22 Verneinung (bei Diagnosen macht das V21)
+        elif f.art in ("anamnese", "befund") and uro.verneinung_verloren(f.text(), zitat):
+            self.frage(
+                "V22", "formulierung_pruefen",
+                f"Verneinung prüfen: „{f.text()}“. Stimmt das so?", f.pfad, gueltig,
+            )  # fmt: skip
+
     def pruefe_sprecher_und_zahlen(
-        self, f: Feld, gueltig: list[dict[str, Any]], quellen: list[Abschnitt]
+        self,
+        f: Feld,
+        gueltig: list[dict[str, Any]],
+        quellen: list[Abschnitt],
+        deck_belege: list[dict[str, Any]],
     ) -> None:
         # V16 Sprecherrollen im Aufklärungsprotokoll und bei Aufgaben
         if f.art in SPRECHER_PFLICHT:
@@ -334,7 +443,19 @@ class Pruefer:
                     f.pfad, gueltig, ZUSTIMMUNG_KNOEPFE,
                 )  # fmt: skip
         # V17 jede Zahl steht so im Zitat (Beträge, Fristen, Mengen)
-        if f.art in ZAHL_PFLICHT:
+        if self.uro:
+            if f.art in ZAHL_PFLICHT_URO:
+                gesagt = set().union(*(uro.werte_in(b["zitat"]) for b in deck_belege))
+                # Messwerte prüft V20 einzeln, mit den gesagten Werten als Knöpfen
+                text = str(f.daten.get("beschreibung")) if f.art == "befund" else f.text()
+                offen = sorted(uro.werte_in(text) - gesagt)
+                if offen:
+                    self.frage(
+                        "V17", "zahl_pruefen",
+                        f"{'; '.join(offen)} steht so nicht im Zitat: „{f.text()}“. Stimmt die Zahl?",
+                        f.pfad, gueltig,
+                    )  # fmt: skip
+        elif f.art in ZAHL_PFLICHT:
             im_zitat: set[int] = set()
             for b in gueltig:
                 im_zitat |= zahlen_in(b["zitat"])
@@ -368,13 +489,16 @@ class Pruefer:
         woerter = [
             w
             for w in _WORT.findall(text.lower())
-            if w not in STOPPWOERTER and w not in ohne and (len(w) >= 3 or w.isdigit())
+            if w not in STOPPWOERTER
+            and w not in ohne
+            and (len(w) >= 3 or w.isdigit())
+            and not (self.uro and w.isdigit())  # Zahlen prüft dort V17, genauer als die Worte hier
         ]
         if not woerter:
             return 1.0
         gedeckt = 0
         for w in woerter:
-            varianten = {w, *SYNONYME.get(w, ())}
+            varianten = {w, *self.synonyme.get(w, ())}
             if w.isdigit() and int(w) in ZIFFERN_WORT:
                 varianten.add(ZIFFERN_WORT[int(w)])
             if (w.isdigit() and w in kandidaten) or any(
@@ -673,11 +797,23 @@ class Pruefer:
         zaehne = {str(f.daten["zahn_fdi"]) for f in andere if f.daten.get("zahn_fdi")}
         bekannt = zahlen_in(vergleich) | {int(z) for z in zaehne}
         fehlen = sorted(zahlen_in(text) - bekannt)
+        fehlt_text = ", ".join(str(z) for z in fehlen)
+        if self.uro:
+            quellen = [
+                t for f in andere for t in (f.text(), *(b["zitat"] for b in f.daten.get("belege") or []))
+            ]
+            fehlt_text = "; ".join(sorted(uro.werte_in(text) - set().union(*map(uro.werte_in, quellen))))
+            # Seite nur, wenn sie in einem geprüften Feld steht (eine offene Rückfrage zählt nicht)
+            seiten = {f.daten["seite"] for f in andere if f.daten.get("seite")}
+            for f in andere:
+                if "seite" not in f.daten:
+                    seiten |= uro.seiten_in(f.text())
+            fehlt_text = fehlt_text or ", ".join(sorted(uro.seiten_in(text) - seiten))
         deckung = self.deckung(text, vergleich, zaehne, KURZFASSUNG_META)
-        if fehlen or deckung < self.e.kurzfassung_deckung_min:
+        if fehlt_text or deckung < self.e.kurzfassung_deckung_min:
             grund = (
-                f"{', '.join(str(z) for z in fehlen)} kommt sonst im Eintrag nicht vor"
-                if fehlen
+                f"{fehlt_text} kommt sonst im Eintrag nicht vor"
+                if fehlt_text
                 else "enthält Aussagen, die sonst im Eintrag nicht stehen"
             )
             self.frage(
@@ -703,6 +839,8 @@ _EINZELN = ("kurzfassung", "anlass", "folgetermin")
 
 
 def _entferne(entwurf: dict[str, Any], weg: set[int]) -> None:
+    if "diagnosen" in entwurf:  # nur Urologie
+        entwurf["diagnosen"] = [d for d in entwurf["diagnosen"] if id(d) not in weg]
     for schluessel in _LISTEN:
         entwurf[schluessel] = [d for d in entwurf.get(schluessel) or [] if id(d) not in weg]
     for a in entwurf["aufklaerung"]:
@@ -721,7 +859,7 @@ def _pfade(entwurf: dict[str, Any]) -> dict[int, str]:
     for schluessel in _EINZELN:
         if entwurf.get(schluessel):
             p[id(entwurf[schluessel])] = schluessel
-    for schluessel in _LISTEN:
+    for schluessel in (*_LISTEN, "diagnosen"):
         for i, d in enumerate(entwurf.get(schluessel) or []):
             p[id(d)] = f"{schluessel}[{i}]"
     for i, a in enumerate(entwurf.get("aufklaerung") or []):
@@ -739,13 +877,13 @@ _RANG_TYP = {"extraktion_fehlgeschlagen": -1}
 def _rang(r: Rueckfrage) -> tuple[int, int]:
     if r.typ in _RANG_TYP:
         return (_RANG_TYP[r.typ], 0)
-    if r.feld.startswith(("therapie", "befunde")) or r.typ in ("zahn_unklar", "flaeche_unklar"):
+    if r.feld.startswith(("therapie", "befunde", "diagnosen")) or r.typ in ("zahn_unklar", "flaeche_unklar"):
         bereich = 0
     elif r.feld.startswith("aufklaerung") or r.typ in ("pflichtangabe_fehlt", "zustimmung_unklar"):
         bereich = 1
     else:
         bereich = 2
-    return (bereich, 0 if r.typ in ("zahn_unklar", "widerspruch") else 1)
+    return (bereich, 0 if r.typ in ("zahn_unklar", "seite_unklar", "widerspruch") else 1)
 
 
 def pruefe(
@@ -769,7 +907,11 @@ def pruefe(
     pfade = _pfade(entwurf)
     neu = {f.pfad: pfade.get(id(f.daten), f"entfernt:{f.pfad}") for f in felder}
     for r in p.rueckfragen:
-        r.feld = neu.get(r.feld, r.feld)
+        if r.feld in neu:
+            r.feld = neu[r.feld]
+        else:  # Teil eines Feldes, z. B. befunde[1].messwerte[0]
+            kopf, punkt, rest = r.feld.partition(".")
+            r.feld = neu.get(kopf, kopf) + punkt + rest
     for f in felder:
         f.pfad = neu[f.pfad]
     rueckfragen = sorted(p.rueckfragen, key=_rang)

@@ -14,6 +14,8 @@ from typing import Any
 
 import yaml
 
+from chairside.fach import STANDARD, lade_fach
+
 _ANZAHL = re.compile(r"^anzahl\((therapie\.\w+)\)$")
 _VORHANDEN = re.compile(r"^vorhanden\((therapie\.\w+)\)$")
 
@@ -39,6 +41,7 @@ class Regel:
     ausschluesse: list[str]
     hinweis: str
     tests: list[dict[str, Any]]
+    quelle: str = "therapie"  # Liste im Eintrag, auf die die Regel schaut: therapie oder befunde
 
 
 def _wert(therapie: dict[str, Any], pfad: str) -> Any:
@@ -64,9 +67,10 @@ def _passt(therapie: dict[str, Any], wenn: dict[str, Any]) -> bool:
     return all(_bedingung(therapie, k, v) for k, v in wenn.items())
 
 
-def lade_regeln(ordner: Path | None = None) -> list[Regel]:
+def lade_regeln(ordner: Path | None = None, fach: str = STANDARD) -> list[Regel]:
+    """Regeln aus `ordner`, sonst der mitgelieferte Platzhalter-Satz des Fachs."""
     if ordner is None:
-        quelle = resources.files(__package__).joinpath("praxis")
+        quelle = resources.files(__package__).joinpath(lade_fach(fach).regel_ordner)
         texte = [p.read_text(encoding="utf-8") for p in quelle.iterdir() if p.name.endswith(".yaml")]
     else:
         texte = [p.read_text(encoding="utf-8") for p in sorted(ordner.glob("*.yaml"))]
@@ -85,6 +89,7 @@ def lade_regeln(ordner: Path | None = None) -> list[Regel]:
                     ausschluesse=d.get("ausschluesse", []),
                     hinweis=d.get("hinweis_fuer_freigabe", ""),
                     tests=d.get("tests", []),
+                    quelle=d.get("quelle", "therapie"),
                 )
             )
     return sorted(regeln, key=lambda r: r.id)
@@ -93,9 +98,10 @@ def lade_regeln(ordner: Path | None = None) -> list[Regel]:
 def berechne_leistungen(entwurf: dict[str, Any], regeln: list[Regel]) -> list[Leistung]:
     ergebnis: list[Leistung] = []
     gesehen: set[tuple[str, str | None]] = set()
-    for i, t in enumerate(entwurf.get("therapie") or []):
+    eintraege = [(q, i, t) for q in ("therapie", "befunde") for i, t in enumerate(entwurf.get(q) or [])]
+    for quelle, i, t in eintraege:
         for r in regeln:
-            if not _passt(t, r.wenn):
+            if r.quelle != quelle or not _passt(t, r.wenn):
                 continue
             for d in r.dann:
                 zahn = t.get("zahn_fdi") if d.get("je", "zahn") == "zahn" else None
@@ -111,7 +117,7 @@ def berechne_leistungen(entwurf: dict[str, Any], regeln: list[Regel]) -> list[Le
                         zahn,
                         r.id,
                         r.version,
-                        f"therapie[{i}]",
+                        f"{quelle}[{i}]",
                         hinweis,
                     )
                 )

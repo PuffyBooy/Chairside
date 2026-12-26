@@ -11,6 +11,8 @@ from dataclasses import dataclass, field, fields, is_dataclass
 from pathlib import Path
 from typing import Any
 
+from chairside.fach import STANDARD, Fach, lade_fach
+
 
 @dataclass
 class VadEinstellungen:
@@ -82,7 +84,9 @@ class PruefungEinstellungen:
     kurzfassung_max_zeichen: int = 400
     kurzfassung_deckung_min: float = 0.8
     # V8: Pflichtangaben je Therapietyp (Praxis-Einstellung, Platzhalter)
-    pflicht_aufklaerung_bei: list[str] = field(default_factory=lambda: ["extraktion", "wurzelbehandlung"])
+    pflicht_aufklaerung_bei: list[str] = field(
+        default_factory=lambda: list(lade_fach().pflicht_aufklaerung_bei)
+    )
     pflicht_praeparat_bei_anaesthesie: bool = True
     verbotene_formulierungen: list[str] = field(
         default_factory=lambda: [
@@ -144,6 +148,8 @@ class ServerEinstellungen:
 
 @dataclass
 class Einstellungen:
+    # Fachversion dieses Servers (chairside/fach): "zahnmedizin" oder "urologie"
+    fach: str = STANDARD
     vad: VadEinstellungen = field(default_factory=VadEinstellungen)
     kanal: KanalEinstellungen = field(default_factory=KanalEinstellungen)
     asr: AsrEinstellungen = field(default_factory=AsrEinstellungen)
@@ -151,29 +157,19 @@ class Einstellungen:
     pruefung: PruefungEinstellungen = field(default_factory=PruefungEinstellungen)
     server: ServerEinstellungen = field(default_factory=ServerEinstellungen)
     # Praxis-Glossar: geht in den Whisper-Kontext und in den Prompt (Platzhalter, mit der Praxis ergänzen)
-    glossar: list[str] = field(
-        default_factory=lambda: [
-            "Komposit",
-            "Füllung",
-            "Karies",
-            "mesial",
-            "distal",
-            "okklusal",
-            "bukkal",
-            "lingual",
-            "palatinal",
-            "Leitungsanästhesie",
-            "Infiltrationsanästhesie",
-            "Wurzelbehandlung",
-            "Extraktion",
-            "Krone",
-            "Abdruck",
-            "Mundhygiene",
-            "Zahnstein",
-            "Röntgen",
-            "Provisorium",
-        ]
-    )
+    glossar: list[str] = field(default_factory=lambda: list(lade_fach().glossar))
+
+    @staticmethod
+    def fuer(fach: str) -> Einstellungen:
+        """Standardwerte einer Fachversion (Glossar, Pflichtangaben)."""
+        f = lade_fach(fach)
+        e = Einstellungen(fach=f.id, glossar=list(f.glossar))
+        e.pruefung.pflicht_aufklaerung_bei = list(f.pflicht_aufklaerung_bei)
+        return e
+
+    @property
+    def fachversion(self) -> Fach:
+        return lade_fach(self.fach)
 
 
 def _setze(ziel: Any, werte: dict[str, Any], pfad: str = "") -> None:
@@ -188,13 +184,25 @@ def _setze(ziel: Any, werte: dict[str, Any], pfad: str = "") -> None:
             setattr(ziel, schluessel, wert)
 
 
-def lade_einstellungen(datei: Path | None = None) -> Einstellungen:
-    """Lädt Standardwerte und überschreibt sie mit der TOML-Datei, falls angegeben oder vorhanden."""
-    einst = Einstellungen()
+def lade_einstellungen(datei: Path | None = None, fach: str | None = None) -> Einstellungen:
+    """Lädt Standardwerte und überschreibt sie mit der TOML-Datei, falls angegeben oder vorhanden.
+
+    `fach` (Kommandozeile) geht vor `fach` in der Datei. Nennt die Kommandozeile ein anderes Fach als die
+    Datei, gelten Glossar und Pflichtangaben der Datei nicht: Sie gehören zum anderen Fach.
+    """
     if datei is None:
         kandidat = Path("chairside.toml")
         datei = kandidat if kandidat.exists() else None
     if datei is not None:
         with open(datei, "rb") as f:
-            _setze(einst, tomllib.load(f))
-    return einst
+            werte = tomllib.load(f)
+        aus_datei = str(werte.get("fach", STANDARD))
+        if fach and fach != aus_datei:
+            werte.pop("glossar", None)
+            if isinstance(werte.get("pruefung"), dict):
+                werte["pruefung"].pop("pflicht_aufklaerung_bei", None)
+        werte["fach"] = fach or aus_datei
+        einst = Einstellungen.fuer(werte["fach"])
+        _setze(einst, werte)
+        return einst
+    return Einstellungen.fuer(fach or STANDARD)

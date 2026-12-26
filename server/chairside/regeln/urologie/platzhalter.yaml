@@ -1,0 +1,68 @@
+# PLATZHALTER-Regelsatz Urologie. Positionsnummern und Bedingungen sind erfunden und testen nur die
+# Regel-Engine. Keine Kassenlogik: Limits, Ausschlüsse und e-card bleiben in der Ordinationssoftware.
+id: R-URO-ULTRASCHALL
+version: 1
+beschreibung: Ultraschall (Platzhalter), einmal pro Behandlung
+quelle: befunde
+wenn:
+  befunde.untersuchung: ultraschall
+dann:
+  - position: POS-0100
+    anzahl: 1
+    je: behandlung
+ausschluesse: [gleiche_position_gleicher_zahn_gleicher_tag]
+hinweis_fuer_freigabe: "Ultraschall"
+tests:
+  - eingabe: {befunde: [{untersuchung: ultraschall, organ: niere}, {untersuchung: ultraschall, organ: blase}]}
+    erwartet: [POS-0100]
+  - eingabe: {befunde: [{untersuchung: tastbefund, organ: prostata}]}
+    erwartet: []
+---
+id: R-URO-HARNBEFUND
+version: 1
+beschreibung: Harnbefund (Platzhalter)
+quelle: befunde
+wenn:
+  befunde.untersuchung: harnbefund
+dann:
+  - position: POS-0110
+    anzahl: 1
+    je: behandlung
+ausschluesse: [gleiche_position_gleicher_zahn_gleicher_tag]
+hinweis_fuer_freigabe: "Harnbefund"
+tests:
+  - eingabe: {befunde: [{untersuchung: harnbefund, organ: null}]}
+    erwartet: [POS-0110]
+---
+id: R-URO-HARNFLUSS
+version: 1
+beschreibung: Harnflussmessung (Platzhalter)
+quelle: befunde
+wenn:
+  befunde.untersuchung: harnflussmessung
+dann:
+  - position: POS-0120
+    anzahl: 1
+    je: behandlung
+ausschluesse: [gleiche_position_gleicher_zahn_gleicher_tag]
+hinweis_fuer_freigabe: "Harnflussmessung"
+tests:
+  - eingabe: {befunde: [{untersuchung: harnflussmessung, organ: null}]}
+    erwartet: [POS-0120]
+---
+id: R-URO-KATHETER
+version: 1
+beschreibung: Katheter (Platzhalter)
+wenn:
+  therapie.typ: katheter
+dann:
+  - position: POS-0130
+    anzahl: 1
+    je: behandlung
+ausschluesse: [gleiche_position_gleicher_zahn_gleicher_tag]
+hinweis_fuer_freigabe: "Katheter"
+tests:
+  - eingabe: {therapie: [{typ: katheter}]}
+    erwartet: [POS-0130]
+  - eingabe: {therapie: [{typ: medikament}]}
+    erwartet: []

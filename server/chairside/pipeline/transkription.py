@@ -18,10 +18,10 @@ log = logging.getLogger(__name__)
 MAX_KONTEXT_ZEICHEN = 600  # grob ≤ 220 Token
 
 
-def _kontext(glossar: list[str], vorher: str) -> str:
+def _kontext(glossar: list[str], vorher: str, praxis_wort: str = "Zahnarztpraxis") -> str:
     teile = []
     if glossar:
-        teile.append("Zahnarztpraxis. Begriffe: " + ", ".join(glossar) + ".")
+        teile.append(f"{praxis_wort}. Begriffe: " + ", ".join(glossar) + ".")
     if vorher:
         teile.append(vorher)
     return " ".join(teile)[-MAX_KONTEXT_ZEICHEN:]
@@ -42,11 +42,10 @@ def transkribiere(audio: Audio, vad: Vad, asr: Spracherkennung, e: Einstellungen
         a, b = int(ka.start * audio.rate), int(ka.ende * audio.rate)
         signal = audio.kanal(ka.kanal_index)[a:b]
         t0 = time.perf_counter()
-        erg = asr.transkribiere(signal, audio.rate, _kontext(e.glossar, letzter[ka.kanal_index]), None)
+        kontext = _kontext(e.glossar, letzter[ka.kanal_index], e.fachversion.praxis_wort)
+        erg = asr.transkribiere(signal, audio.rate, kontext, None)
         if erg.sprache not in e.asr.erlaubte_sprachen:
-            erg = asr.transkribiere(
-                signal, audio.rate, _kontext(e.glossar, letzter[ka.kanal_index]), e.asr.standard_sprache
-            )
+            erg = asr.transkribiere(signal, audio.rate, kontext, e.asr.standard_sprache)
         rechenzeit += time.perf_counter() - t0
         abschnitt = Abschnitt(
             id=f"a-{nr:04d}",
@@ -63,7 +62,7 @@ def transkribiere(audio: Audio, vad: Vad, asr: Spracherkennung, e: Einstellungen
         )
         filtere(abschnitt, e.asr)
         if abschnitt.verworfen_grund is None:
-            normalisiere_abschnitt(abschnitt)
+            normalisiere_abschnitt(abschnitt, e.fachversion.zaehne)
             letzter[ka.kanal_index] = _letzter_satz(abschnitt.text)
         abschnitte.append(abschnitt)
         log.info(

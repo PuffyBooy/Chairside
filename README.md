@@ -7,6 +7,8 @@ Nur eine Vorschau mit erfundenen Daten. Es wird nichts aufgenommen, keine KI lä
 
 > **Stand:** Prototyp in Entwicklung. Nicht im Einsatz, kein Medizinprodukt, nicht für echte Patientendaten bestimmt.
 
+Entwickelt wird zuerst für die Zahnmedizin. Eine zweite Fachversion für **Urologie** (kurze Kassentermine) läuft auf demselben Kern: [docs/urologie.md](docs/urologie.md).
+
 ## Grundsätze
 
 - **Alles bleibt in der Praxis.** Ein Rechner im Praxisnetz übernimmt Spracherkennung und Auswertung. Das Audio wird nach der Freigabe gelöscht.

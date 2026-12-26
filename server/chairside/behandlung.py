@@ -21,14 +21,16 @@ from chairside import aufgaben as aufgaben_
 from chairside.audio import lade_audio
 from chairside.auth import Sitzung
 from chairside.db import Transaktion
-from chairside.extraktion import auf_aktuellen_stand, validiere
+from chairside.extraktion import SCHEMA_VERSION, auf_aktuellen_stand, validiere
+from chairside.fach import fach_von
 from chairside.fehler import Problem, nicht_gefunden, rolle_fehlt
 from chairside.jsonpatch import wende_an
-from chairside.kartei import kartei_text
+from chairside.kartei import arztbrief_text, kartei_text
 from chairside.kern import Kern, sha256_json
 from chairside.krypto import SchluesselFehlt
 from chairside.live import RATE, neues_aufnahme_token
 from chairside.modelle import Abschnitt, Annotation, Transkript
+from chairside.pruefung.urologie import SEITEN, SICHERHEITEN, seite_ersetzen
 from chairside.regeln import berechne_leistungen
 from chairside.stammdaten import gueltige_einwilligung
 from chairside.zeit import aus_iso, ulid
@@ -318,7 +320,7 @@ def verarbeite(k: Kern, bid: str, art: str) -> None:
 
         for a in t.abschnitte:
             if not a.text_norm:
-                normalisiere_abschnitt(a)
+                normalisiere_abschnitt(a, k.e.fachversion.zaehne)
     with Transaktion(k.conn):
         if _b(k, bid)["status"] == "nachlauf":
             wechsel(k.conn, k.uhr, bid, "extraktion", "system:worker")
@@ -329,7 +331,7 @@ def verarbeite(k: Kern, bid: str, art: str) -> None:
     llm = k.llm_fabrik()
     e, bausteine = einstellungen_mit_bausteinen(k)
     d = verarbeite_transkript(t, llm, e, k.regel_ordner)
-    modelle.update({"llm": llm.name, "schema": "eintrag-1.1"})
+    modelle.update({"llm": llm.name, "schema": f"{k.e.fachversion.schema}-{SCHEMA_VERSION}"})
     with Transaktion(k.conn):
         if _b(k, bid)["status"] != "extraktion":  # inzwischen abgebrochen
             return
@@ -538,7 +540,8 @@ def rueckfrage_beantworten(
 ) -> dict[str, Any]:
     """Antwort → Feld im Entwurf setzen → neue Entwurfsversion → Leistungen neu (Plan 7.2).
 
-    Automatisch übernommen werden Zahn (`zahn_unklar`) und Flächen (`flaeche_unklar`) sowie
+    Automatisch übernommen werden Zahn (`zahn_unklar`), Flächen (`flaeche_unklar`), Seite (`seite_unklar`),
+    Messwert (`wert_unklar`), Sicherheit einer Diagnose (`diagnose_unklar`) und Zustimmung (`zustimmung_unklar`) sowie
     „Nicht dokumentieren" (Feld wird entfernt). Bei allen anderen Rückfragen gilt die Antwort als
     Bestätigung; eine Textänderung macht die Ärztin über `PATCH …/entwurf`.
     """
@@ -573,6 +576,29 @@ def rueckfrage_beantworten(
             if fl and not _FLAECHE.match(fl):
                 raise Problem(422, "flaechen_ungueltig", "Flächen als Buchstaben M, O, I, D, B, L angeben")
             obj["flaechen"] = list(dict.fromkeys(fl))
+            geaendert = True
+        elif art in ("vorschlag", "freitext") and r["typ"] == "seite_unklar" and obj is not None:
+            seite = (wert or "").strip().lower()
+            if seite not in SEITEN:
+                raise Problem(422, "seite_ungueltig", "Antwort muss links, rechts oder beidseits sein")
+            obj["seite"] = seite
+            for textfeld in ("beschreibung", "text"):
+                if isinstance(obj.get(textfeld), str):
+                    obj[textfeld] = seite_ersetzen(obj[textfeld], seite)
+            geaendert = True
+        elif art in ("vorschlag", "freitext") and r["typ"] == "wert_unklar" and obj is not None:
+            messwert = (wert or "").strip()
+            if not re.fullmatch(r"\d+(?:[.,]\d+)?", messwert):
+                raise Problem(422, "wert_ungueltig", "Bitte eine Zahl angeben, z. B. 4,8")
+            obj["wert"] = messwert.replace(".", ",")
+            geaendert = True
+        elif art in ("vorschlag", "freitext") and r["typ"] == "diagnose_unklar" and obj is not None:
+            sicherheit = (wert or "").strip().lower()
+            if sicherheit not in SICHERHEITEN:
+                raise Problem(
+                    422, "sicherheit_ungueltig", "Antwort muss " + ", ".join(SICHERHEITEN) + " sein"
+                )
+            obj["sicherheit"] = sicherheit
             geaendert = True
         elif art in ("vorschlag", "freitext") and r["typ"] == "zustimmung_unklar" and obj is not None:
             ergebnis = (wert or "").strip().lower()
@@ -744,6 +770,30 @@ def kartei(k: Kern, s: Sitzung, bid: str) -> dict[str, Any]:
     )
     return {"behandlung_id": bid, "freigegeben": freigegeben,
             "text": kartei_text(inhalt, 0 if freigegeben else max(1, _offene_rueckfragen(k, bid)))}  # fmt: skip
+
+
+def arztbrief(k: Kern, s: Sitzung, bid: str) -> dict[str, Any]:
+    """Arztbrief-Entwurf, erst nach der Freigabe: Er enthält nur, was die Ärztin / der Arzt freigegeben hat."""
+    b = _b(k, bid)
+    _darf_sehen(s, b)
+    _, inhalt = _entwurf(k, bid)
+    if not fach_von(inhalt).arztbrief:
+        raise nicht_gefunden("Arztbrief")
+    if b["status"] not in ("freigegeben", "uebergabe", "uebergabe_fehler", "uebertragen", "abgeschlossen"):
+        raise Problem(409, "nicht_freigegeben", "Den Arztbrief gibt es erst nach der Freigabe")
+    p = k.conn.execute("SELECT * FROM patient WHERE id = ?", (b["patient_id"],)).fetchone()
+    geburtsjahr = k.ent_stamm("patient", "geburtsjahr_enc", p["id"], p["geburtsjahr_enc"])
+    arzt = k.conn.execute("SELECT anzeigename FROM benutzer WHERE id = ?", (b["behandler_id"],)).fetchone()
+    praxis = k.conn.execute("SELECT name FROM praxis WHERE id = 'praxis'").fetchone()
+    text = arztbrief_text(
+        inhalt,
+        patient=k.ent_stamm("patient", "anzeigename_enc", p["id"], p["anzeigename_enc"]) or p["externe_id"],
+        geburtsjahr=int(geburtsjahr) if geburtsjahr else None,
+        datum=aufgaben_.behandlungstag(b),
+        behandler=arzt["anzeigename"] if arzt else "",
+        praxis=praxis["name"] if praxis else k.e.server.praxis_name,
+    )
+    return {"behandlung_id": bid, "text": text}
 
 
 def uebergabe_bestaetigen(k: Kern, s: Sitzung, bid: str) -> dict[str, Any]:

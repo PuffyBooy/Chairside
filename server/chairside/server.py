@@ -80,7 +80,7 @@ def _hostnamen() -> list[str]:
 
 
 def befehl(args: argparse.Namespace) -> int:
-    e = lade_einstellungen(args.config)
+    e = lade_einstellungen(args.config, getattr(args, "fach", None))
     daten = Path(args.daten).resolve() if getattr(args, "daten", None) else None
     was = args.was
 
@@ -271,7 +271,8 @@ def _vorfuehrung(args: argparse.Namespace, e: Einstellungen) -> int:
     from chairside.vorfuehrung import BEISPIELE
     from chairside.worker import Worker
 
-    antwort = BEISPIELE / "rollenspiel-01.modellantwort.json"
+    beispiel = e.fachversion.beispiel
+    antwort = BEISPIELE / f"{beispiel}.modellantwort.json"
     llm_fabrik = (lambda: erzeuge_llm(e.llm)) if args.echtes_modell else (lambda: FakeLlm(str(antwort)))
     e.server.pin_argon_speicher_kib = 8192  # Vorführung: schneller, gleiche Logik
     with tempfile.TemporaryDirectory() as tmp:
@@ -284,7 +285,7 @@ def _vorfuehrung(args: argparse.Namespace, e: Einstellungen) -> int:
         with TestClient(erzeuge_app(k)) as c:
             fuehre_durch(c, code, "ADMIN", "907153", worker=w.bis_leer,
                          wav=Path(args.wav) if args.wav else None, ws_fabrik=c.websocket_connect,
-                         asr_schritt=asr.bis_fertig)  # fmt: skip
+                         asr_schritt=asr.bis_fertig, transkript=BEISPIELE / f"{beispiel}.transkript.json")  # fmt: skip
     return 0
 
 

@@ -10,6 +10,7 @@ struct EintragAnsicht: View {
     @State private var nachhoeren = Nachhoeren()
     @State private var pinFreigabe = false
     @State private var kopiert = false
+    @State private var briefKopiert = false
     @State private var bearbeitet: BearbeitbaresFeld?
     @State private var golden = false
     @State private var goldenOrdner: String?
@@ -31,7 +32,8 @@ struct EintragAnsicht: View {
                         felder(e)
                     }
                     if let z = eintrag.zustand, z.wartetAufEinfuegen || z.erledigt, eintrag.kartei != nil {
-                        karteiVorschau(eintrag.karteiText)
+                        textVorschau("Kartei-Text", eintrag.karteiText)
+                        if let brief = eintrag.arztbrief { textVorschau("Arztbrief (Entwurf)", brief) }
                     }
                     if !eintrag.beantworteteRueckfragen.isEmpty {
                         DisclosureGroup("Beantwortete Rückfragen (\(eintrag.beantworteteRueckfragen.count))") {
@@ -74,6 +76,7 @@ struct EintragAnsicht: View {
         }
         .onChange(of: eintrag.id) { _, _ in
             kopiert = false
+            briefKopiert = false
             nachhoeren.stopp()
         }
         .onDisappear { nachhoeren.stopp() }
@@ -217,9 +220,9 @@ struct EintragAnsicht: View {
         }
     }
 
-    private func karteiVorschau(_ text: String) -> some View {
+    private func textVorschau(_ titel: String, _ text: String) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Kartei-Text").font(.headline)
+            Text(titel).font(.headline)
             Text(text)
                 .font(.callout.monospaced())
                 .textSelection(.enabled)
@@ -269,8 +272,10 @@ struct EintragAnsicht: View {
                     .buttonStyle(SekundaerKnopfStil())
                     .help("Nur im Testmodus: Aufnahme und Eintrag als Rollenspiel fürs Golden Set ablegen. Vor „Eingefügt“, danach ist das Audio weg.")
                 }
+                arztbriefKnopf
                 Button {
                     kopieren(eintrag.karteiText)
+                    kopiert = true
                 } label: {
                     Label(kopiert ? "Kopiert" : "Kartei-Text kopieren", systemImage: kopiert ? "checkmark" : "doc.on.doc")
                 }
@@ -283,6 +288,7 @@ struct EintragAnsicht: View {
             case .uebertragen?, .abgeschlossen?:
                 Text("Übergeben. Das Audio ist gelöscht.").foregroundStyle(Farbe.textGedaempft)
                 Spacer()
+                arztbriefKnopf
             default:
                 Text("Noch nicht bereit zur Freigabe.").foregroundStyle(Farbe.textGedaempft)
                 Spacer()
@@ -313,7 +319,21 @@ struct EintragAnsicht: View {
     private func kopieren(_ text: String) {
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(text, forType: .string)
-        kopiert = true
+        kopiert = false
+        briefKopiert = false
+    }
+
+    /// Nur, wenn das Fach einen Arztbrief kennt (Urologie).
+    @ViewBuilder private var arztbriefKnopf: some View {
+        if let brief = eintrag.arztbrief {
+            Button {
+                kopieren(brief)
+                briefKopiert = true
+            } label: {
+                Label(briefKopiert ? "Kopiert" : "Arztbrief kopieren", systemImage: briefKopiert ? "checkmark" : "envelope")
+            }
+            .buttonStyle(SekundaerKnopfStil())
+        }
     }
 }
 
@@ -377,7 +397,7 @@ private struct RueckfrageBlock: View {
                 }
                     .buttonStyle(SekundaerKnopfStil())
             } else {
-                knopf("Ja, stimmt so") { await eintrag.beantworten(rueckfrage, art: .bestaetigt) }
+                knopf(rueckfrage.bestaetigenTitel) { await eintrag.beantworten(rueckfrage, art: .bestaetigt) }
             }
             knopf("Nicht dokumentieren") { await eintrag.beantworten(rueckfrage, art: .nichtDokumentieren) }
         }

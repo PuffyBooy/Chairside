@@ -22,12 +22,15 @@ __all__ = [
 ]
 
 
-def normalisiere(text: str) -> tuple[str, list[Annotation]]:
+def normalisiere(text: str, zaehne: bool = True) -> tuple[str, list[Annotation]]:
+    """`zaehne=False` (Fächer ohne Zahnschema): nur Zahlen, sonst würde „36 Milliliter“ zu Zahn 36."""
     norm, paare = zahlwoerter_zu_ziffern(text)
+    if not zaehne:
+        return norm, []
     annotationen = finde_zaehne(norm, paare) + finde_flaechen(norm)
     annotationen.sort(key=lambda a: a.start)
     return norm, annotationen
 
 
-def normalisiere_abschnitt(abschnitt: Abschnitt) -> None:
-    abschnitt.text_norm, abschnitt.annotationen = normalisiere(abschnitt.text)
+def normalisiere_abschnitt(abschnitt: Abschnitt, zaehne: bool = True) -> None:
+    abschnitt.text_norm, abschnitt.annotationen = normalisiere(abschnitt.text, zaehne)

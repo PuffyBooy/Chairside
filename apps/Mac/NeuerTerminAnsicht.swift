@@ -20,8 +20,6 @@ struct NeuerTerminAnsicht: View {
     @State private var laeuft = false
     @State private var fehler: String?
 
-    private let dauern = [15, 20, 30, 45, 60, 90]
-
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             Text("Neuer Termin").font(.title2.weight(.semibold))
@@ -71,7 +69,7 @@ struct NeuerTerminAnsicht: View {
                         Button("Jetzt") { beginn = Date() }
                     }
                     Picker("Dauer", selection: $dauer) {
-                        ForEach(dauern, id: \.self) { d in Text("\(d) Min.").tag(d) }
+                        ForEach(modell.stamm.fach.termindauern, id: \.self) { d in Text("\(d) Min.").tag(d) }
                     }
                     TextField("Art", text: $titel, prompt: Text("z. B. Kontrolle"))
                 }
@@ -111,6 +109,7 @@ struct NeuerTerminAnsicht: View {
     }
 
     private func vorbelegen() {
+        dauer = modell.stamm.fach.standarddauer
         raum = modell.stamm.raeume.first?.id ?? ""
         behandler = modell.stamm.behandler.first { $0.id == modell.ich.benutzerId }?.id ?? modell.stamm.behandler.first?.id ?? ""
         // Heute: nächste Viertelstunde; anderer Tag: 8:00

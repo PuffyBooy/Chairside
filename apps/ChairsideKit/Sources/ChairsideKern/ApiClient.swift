@@ -443,6 +443,9 @@ public final class ApiClient: @unchecked Sendable {
 
     public func karteiText(_ id: String) async throws -> KarteiText { try await json("GET", "/behandlungen/\(id)/kartei-text") }
 
+    /// Arztbrief-Entwurf aus dem freigegebenen Eintrag (nur Urologie, sonst 404).
+    public func arztbrief(_ id: String) async throws -> Arztbrief { try await json("GET", "/behandlungen/\(id)/arztbrief") }
+
     /// „In die Ordinationssoftware eingefügt“: Der Server löscht danach sofort das Audio.
     public func uebergabeBestaetigen(_ id: String) async throws -> Behandlung {
         try await json("POST", "/behandlungen/\(id)/uebergabe/bestaetigen", idempotent: true)

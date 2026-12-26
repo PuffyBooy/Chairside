@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Chairside API",
-    "description": "Zentralserver einer Zahnarztpraxis. Nur im Praxis-LAN, nur gekoppelte Geräte.",
+    "description": "Zentralserver einer Ordination. Nur im Praxis-LAN, nur gekoppelte Geräte.",
     "version": "0.2.0"
   },
   "paths": {
@@ -3646,6 +3646,67 @@
         }
       }
     },
+    "/api/v1/behandlungen/{bid}/arztbrief": {
+      "get": {
+        "tags": [
+          "Freigabe"
+        ],
+        "summary": "Arztbrief",
+        "description": "Briefentwurf an die Zuweiser:in aus dem freigegebenen Eintrag (nur Fächer mit Arztbrief).",
+        "operationId": "arztbrief_api_v1_behandlungen__bid__arztbrief_get",
+        "parameters": [
+          {
+            "name": "bid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Bid"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Arztbrief Api V1 Behandlungen  Bid  Arztbrief Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/behandlungen/{bid}/uebergabe/bestaetigen": {
       "post": {
         "tags": [
@@ -3856,10 +3917,16 @@
             "title": "Termin Id"
           },
           "beispiel": {
-            "type": "string",
-            "pattern": "^rollenspiel-\\d{2}$",
-            "title": "Beispiel",
-            "default": "rollenspiel-01"
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(rollenspiel|urologie)-\\d{2}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Beispiel"
           }
         },
         "type": "object",

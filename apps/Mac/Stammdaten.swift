@@ -13,6 +13,8 @@ final class Stammdaten {
     private(set) var benutzer: [Benutzer] = []
     /// Server läuft als `chairside server testmodus`
     private(set) var testmodus = false
+    /// Fachversion des Servers (Zahnmedizin oder Urologie)
+    private(set) var fach = Fach.zahnmedizin
     private(set) var geladen = false
 
     init(api: ApiClient) {
@@ -28,7 +30,9 @@ final class Stammdaten {
     func laden() async throws {
         raeume = try await api.raeume()
         benutzer = try await api.benutzer()
-        testmodus = (try? await api.systemKurz())?.testmodus ?? false
+        let system = try? await api.systemKurz()
+        testmodus = system?.testmodus ?? false
+        if let system { fach = system.fachversion }
         geladen = true
     }
 }
@@ -37,7 +41,17 @@ private struct TestmodusSchluessel: EnvironmentKey {
     static let defaultValue = false
 }
 
+private struct FachSchluessel: EnvironmentKey {
+    static let defaultValue = Fach.zahnmedizin
+}
+
 extension EnvironmentValues {
+    /// Fachversion des Servers, z. B. für Rollennamen
+    var fach: Fach {
+        get { self[FachSchluessel.self] }
+        set { self[FachSchluessel.self] = newValue }
+    }
+
     /// Server läuft im Testmodus: Knöpfe wie „Beispielgespräch“ und „Ins Golden Set“ zeigen
     var testmodus: Bool {
         get { self[TestmodusSchluessel.self] }

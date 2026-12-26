@@ -102,6 +102,7 @@ struct MacRahmen: View {
         .focusedSceneValue(\.bereichWahl, $bereich)
         .focusedSceneValue(\.bereiche, bereiche)
         .environment(\.testmodus, stamm?.testmodus ?? false)
+        .environment(\.fach, stamm?.fach ?? .zahnmedizin)
         .onChange(of: zustand.ich) { _, neu in
             if let neu { raum?.ich = neu }
         }
@@ -203,6 +204,7 @@ private struct Seitenleiste: View {
     let offeneAufgaben: Int
     @Environment(AppZustand.self) private var zustand
     @Environment(\.praxis) private var praxis
+    @Environment(\.fach) private var fach
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -295,7 +297,7 @@ private struct Seitenleiste: View {
                     Avatar(ich.anzeigename, groesse: 34)
                     VStack(alignment: .leading, spacing: 1) {
                         Text(ich.anzeigename).font(.callout.weight(.semibold))
-                        Text(ich.rollenText).font(.caption).foregroundStyle(Farbe.textGedaempft)
+                        Text(ich.rollenText(fach)).font(.caption).foregroundStyle(Farbe.textGedaempft)
                     }
                     Spacer()
                     Image(systemName: "chevron.up.chevron.down").font(.caption).foregroundStyle(Farbe.textBlass)
