@@ -100,6 +100,7 @@ try {
     Bild '5-fertig'
 
     # 2. Falsche Kartei: Eintrag für Bernd, offen ist Anna
+    Klick (Suche $app 'Eintrag links auswählen'); Start-Sleep -Milliseconds 500 # Chairside nach vorne holen
     WaehleErsten 1
     [void](Suche $app 'Platzhalter Bernd (Jahrgang 1975)')
     Klick (Suche $app 'Einfügen vorbereiten'); Start-Sleep -Milliseconds 300
