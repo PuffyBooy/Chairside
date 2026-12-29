@@ -1,5 +1,7 @@
-# Bedient die fertige EXE (--probe) auf einem echten Windows: vorbereiten, Strg+F9, Rückfragen, Ergebnis prüfen.
-# Aufruf: pwsh -STA -File windows/Tests/oberflaeche.ps1 -Exe PFAD -Bilder ORDNER
+﻿# Bedient die fertige EXE (--probe) auf einem echten Windows: vorbereiten, Strg+F9, Rückfragen, Ergebnis prüfen.
+# Läuft mit Windows PowerShell 5.1: Nur dort sieht UI Automation die einzelnen Bedienelemente von WinForms.
+# Deshalb hat diese Datei ein BOM, sonst liest 5.1 die Umlaute falsch.
+# Aufruf: powershell -STA -ExecutionPolicy Bypass -File windows/Tests/oberflaeche.ps1 -Exe PFAD -Bilder ORDNER
 param([string]$Exe, [string]$Bilder)
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing, UIAutomationClient, UIAutomationTypes
