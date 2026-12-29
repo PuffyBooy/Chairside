@@ -41,7 +41,7 @@ jobs:
           taskkill /T /F /PID $server.Id | Out-Null
           exit $code
       - name: Oberfläche bedienen
-        run: powershell -STA -ExecutionPolicy Bypass -File windows/Tests/oberflaeche.ps1 -Exe windows/Einfuegen/bin/Release/net48/Chairside-Einfuegen.exe -Bilder bilder
+        run: pwsh -STA -File windows/Tests/oberflaeche.ps1 -Exe windows/Einfuegen/bin/Release/net48/Chairside-Einfuegen.exe -Bilder bilder
       - uses: actions/upload-artifact@v4
         if: always()
         with:

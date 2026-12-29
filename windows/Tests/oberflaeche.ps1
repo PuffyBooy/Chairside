@@ -1,13 +1,43 @@
-﻿# Bedient die fertige EXE (--probe) auf einem echten Windows: vorbereiten, Strg+F9, Rückfragen, Ergebnis prüfen.
-# Läuft mit Windows PowerShell 5.1: Nur dort sieht UI Automation die einzelnen Bedienelemente von WinForms.
-# Deshalb hat diese Datei ein BOM, sonst liest 5.1 die Umlaute falsch.
-# Aufruf: powershell -STA -ExecutionPolicy Bypass -File windows/Tests/oberflaeche.ps1 -Exe PFAD -Bilder ORDNER
+# Bedient die fertige EXE (--probe) auf einem echten Windows: vorbereiten, Strg+F9, Rückfragen, Ergebnis prüfen.
+# Sucht Fenster über Win32 und klickt mit der echten Maus, wie ein Mensch.
+# Aufruf: pwsh -STA -File windows/Tests/oberflaeche.ps1 -Exe PFAD -Bilder ORDNER
 param([string]$Exe, [string]$Bilder)
 $ErrorActionPreference = 'Stop'
-Add-Type -AssemblyName System.Windows.Forms, System.Drawing, UIAutomationClient, UIAutomationTypes
-Add-Type -Namespace T -Name N -MemberDefinition '[DllImport("user32.dll")] public static extern void keybd_event(byte v, byte s, uint f, System.IntPtr e);'
-$A = [System.Windows.Automation.AutomationElement]
-$Baum = [System.Windows.Automation.TreeScope]
+Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+Add-Type -TypeDefinition @'
+using System; using System.Runtime.InteropServices; using System.Text; using System.Collections.Generic;
+public static class W {
+    delegate bool P(IntPtr h, IntPtr l);
+    [StructLayout(LayoutKind.Sequential)] struct R { public int l, t, r, b; }
+    [DllImport("user32.dll")] static extern bool EnumWindows(P p, IntPtr l);
+    [DllImport("user32.dll")] static extern bool EnumChildWindows(IntPtr h, P p, IntPtr l);
+    [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
+    [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out R r);
+    [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr h, StringBuilder s, int n);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr SendMessage(IntPtr h, uint m, IntPtr w, StringBuilder s);
+    [DllImport("user32.dll")] static extern bool SetCursorPos(int x, int y);
+    [DllImport("user32.dll")] static extern void mouse_event(uint f, int x, int y, uint d, IntPtr e);
+    [DllImport("user32.dll")] public static extern void keybd_event(byte v, byte s, uint f, IntPtr e);
+    public static List<IntPtr> Alle(int pid) {
+        var l = new List<IntPtr>();
+        P nimm = (h, _) => { if (IsWindowVisible(h)) l.Add(h); return true; };
+        EnumWindows((h, _) => { uint p; GetWindowThreadProcessId(h, out p);
+            if (p == pid && IsWindowVisible(h)) { l.Add(h); EnumChildWindows(h, nimm, IntPtr.Zero); } return true; }, IntPtr.Zero);
+        return l;
+    }
+    public static string Text(IntPtr h) { var s = new StringBuilder(4096); SendMessage(h, 0x0D, (IntPtr)s.Capacity, s); return s.ToString(); }
+    public static string Klasse(IntPtr h) { var s = new StringBuilder(256); GetClassName(h, s, 256); return s.ToString(); }
+    public static int Zeilen(IntPtr h) { return (int)SendMessage(h, 0x018B, IntPtr.Zero, null); }
+    // dx, dy ab der linken oberen Ecke; negativ = Mitte
+    public static void Klick(IntPtr h, int dx, int dy) {
+        R r; GetWindowRect(h, out r);
+        SetCursorPos(dx < 0 ? (r.l + r.r) / 2 : r.l + dx, dy < 0 ? (r.t + r.b) / 2 : r.t + dy);
+        System.Threading.Thread.Sleep(100);
+        mouse_event(2, 0, 0, 0, IntPtr.Zero); mouse_event(4, 0, 0, 0, IntPtr.Zero);
+    }
+}
+'@
 New-Item -ItemType Directory -Force $Bilder | Out-Null
 $aus = Join-Path ([IO.Path]::GetTempPath()) "kartei-$PID.txt"
 
@@ -18,31 +48,29 @@ function Bild($name) {
     $g.CopyFromScreen(0, 0, 0, 0, $b.Size)
     $b.Save((Join-Path $Bilder "$name.png")); $g.Dispose(); $b.Dispose()
 }
-function Suche($prozess, $name, $sekunden = 15) {
-    $bed = New-Object System.Windows.Automation.AndCondition(
-        (New-Object System.Windows.Automation.PropertyCondition($A::ProcessIdProperty, $prozess.Id)),
-        (New-Object System.Windows.Automation.PropertyCondition($A::NameProperty, $name)))
-    $ende = (Get-Date).AddSeconds($sekunden)
+function Warte($prozess, $was, [scriptblock]$passt) {
+    $ende = (Get-Date).AddSeconds(15)
     while ((Get-Date) -lt $ende) {
-        $e = $A::RootElement.FindFirst($Baum::Descendants, $bed)
-        if ($e) { return $e }
+        foreach ($h in [W]::Alle($prozess.Id)) { if (& $passt $h) { return $h } }
         Start-Sleep -Milliseconds 200
     }
     Bild 'fehler'
     Write-Host "Prozess beendet: $($prozess.HasExited)"
-    $A::RootElement.FindAll($Baum::Children, [System.Windows.Automation.Condition]::TrueCondition) |
-        ForEach-Object { Write-Host "Fenster: $($_.Current.ProcessId) $($_.Current.ClassName) '$($_.Current.Name)'" }
-    $meine = New-Object System.Windows.Automation.PropertyCondition($A::ProcessIdProperty, $prozess.Id)
-    $A::RootElement.FindAll($Baum::Descendants, $meine) |
-        ForEach-Object { Write-Host "  $($_.Current.ControlType.ProgrammaticName) '$($_.Current.Name)'" }
-    throw "Nicht gefunden: $name"
+    foreach ($h in [W]::Alle($prozess.Id)) { Write-Host "Fenster: $([W]::Klasse($h)) '$([W]::Text($h))'" }
+    throw "Nicht gefunden: $was"
 }
-function Klick($e) { $e.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke() }
-function Waehle($e) { $e.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select() }
+function Suche($prozess, $name) { Warte $prozess $name { param($h) [W]::Text($h) -eq $name } }
+function Klick($h) { [W]::Klick($h, -1, -1) }
+function WaehleErsten($anzahl) {
+    $l = Warte $app "Liste mit $anzahl Einträgen" { param($h) [W]::Klasse($h) -match 'LISTBOX' -and [W]::Zeilen($h) -eq $anzahl }
+    [W]::Klick($l, 60, 20); Start-Sleep -Milliseconds 500
+}
 function Taste {
-    (Suche $ziel 'Kartei').SetFocus(); Start-Sleep -Milliseconds 400
-    [T.N]::keybd_event(0x11, 0, 0, 0); [T.N]::keybd_event(0x78, 0, 0, 0)
-    [T.N]::keybd_event(0x78, 0, 2, 0); [T.N]::keybd_event(0x11, 0, 2, 0)
+    # Links am Rand, dort verdeckt das Chairside-Fenster das Ziel nicht
+    $feld = Warte $ziel 'Textfeld' { param($h) [W]::Klasse($h) -match 'EDIT' }
+    [W]::Klick($feld, 15, 150); Start-Sleep -Milliseconds 400
+    [W]::keybd_event(0x11, 0, 0, [IntPtr]::Zero); [W]::keybd_event(0x78, 0, 0, [IntPtr]::Zero)
+    [W]::keybd_event(0x78, 0, 2, [IntPtr]::Zero); [W]::keybd_event(0x11, 0, 2, [IntPtr]::Zero)
 }
 function Pruefe($ok, $was) { if (-not $ok) { Bild 'fehler'; throw "FEHLER: $was" }; Write-Host "ok: $was" }
 function Kartei { if (Test-Path $aus) { [IO.File]::ReadAllText($aus) } else { '' } }
@@ -51,7 +79,8 @@ $ziel = Start-Process pwsh -PassThru -ArgumentList '-STA', '-NoProfile', '-File'
 $app = Start-Process $Exe -PassThru -ArgumentList '--probe'
 try {
     # 1. Richtige Kartei: Nummer und Name stehen im Titel
-    Waehle (Suche $app 'Platzhalter Anna'); Start-Sleep -Milliseconds 500
+    WaehleErsten 2
+    [void](Suche $app 'Platzhalter Anna (Jahrgang 1980)')
     Bild '1-auswahl'
     Klick (Suche $app 'Einfügen vorbereiten'); Start-Sleep -Milliseconds 300
     Bild '2-vorbereitet'
@@ -71,7 +100,8 @@ try {
     Bild '5-fertig'
 
     # 2. Falsche Kartei: Eintrag für Bernd, offen ist Anna
-    Waehle (Suche $app 'Platzhalter Bernd'); Start-Sleep -Milliseconds 300
+    WaehleErsten 1
+    [void](Suche $app 'Platzhalter Bernd (Jahrgang 1975)')
     Klick (Suche $app 'Einfügen vorbereiten'); Start-Sleep -Milliseconds 300
     Taste
     foreach ($i in 1..3) {
