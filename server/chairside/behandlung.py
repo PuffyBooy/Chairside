@@ -39,6 +39,8 @@ from chairside.zustand import VOR_FREIGABE, wechsel
 log = logging.getLogger(__name__)
 
 AUFNAHME_ARTEN = ("wav", "transkript")
+UEBERGABE_ADAPTER = ("zwischenablage", "windows_helfer")
+UEBERGABE_ABGLEICH = ("fenstertitel", "nummer", "von_hand")
 _FLAECHE = re.compile(r"^[MOIDBL]{1,5}$")
 FDI_GUELTIG = re.compile(r"^([1-4][1-8]|[5-8][1-5])$")
 
@@ -796,8 +798,16 @@ def arztbrief(k: Kern, s: Sitzung, bid: str) -> dict[str, Any]:
     return {"behandlung_id": bid, "text": text}
 
 
-def uebergabe_bestaetigen(k: Kern, s: Sitzung, bid: str) -> dict[str, Any]:
-    """„In Ordinationssoftware eingefügt" → uebertragen → Audio sofort löschen (Plan 4)."""
+def uebergabe_bestaetigen(
+    k: Kern, s: Sitzung, bid: str, adapter: str = "zwischenablage", abgleich: str | None = None
+) -> dict[str, Any]:
+    """„In Ordinationssoftware eingefügt" → uebertragen → Audio sofort löschen (Plan 4).
+
+    `abgleich` hält im Audit fest, wie die Windows-Einfügehilfe die richtige Kartei geprüft hat."""
+    if adapter not in UEBERGABE_ADAPTER:
+        raise Problem(422, "adapter_ungueltig", f"Adapter muss {' oder '.join(UEBERGABE_ADAPTER)} sein")
+    if abgleich is not None and abgleich not in UEBERGABE_ABGLEICH:
+        raise Problem(422, "abgleich_ungueltig", f"Abgleich muss {', '.join(UEBERGABE_ABGLEICH)} sein")
     if not s.hat("arzt", "assistenz", "verwaltung"):
         raise rolle_fehlt()
     with Transaktion(k.conn):
@@ -807,13 +817,13 @@ def uebergabe_bestaetigen(k: Kern, s: Sitzung, bid: str) -> dict[str, Any]:
         if b["status"] not in ("uebergabe", "uebergabe_fehler"):
             raise Problem(409, "zustand_ungueltig", "Nur freigegebene Einträge können bestätigt werden")
         k.conn.execute(
-            "UPDATE uebergabe SET status = 'manuell_bestaetigt', bestaetigt_von = ?, aktualisiert_am = ?"
+            "UPDATE uebergabe SET status = 'manuell_bestaetigt', adapter = ?, bestaetigt_von = ?, aktualisiert_am = ?"
             " WHERE behandlung_id = ?",
-            (s.benutzer_id, k.uhr.iso(), bid),
+            (adapter, s.benutzer_id, k.uhr.iso(), bid),
         )
         wechsel(k.conn, k.uhr, bid, "uebertragen", s.benutzer_id, geraet_id=s.geraet_id)
         audit.schreibe(k.conn, k.uhr, s.benutzer_id, "uebergabe_bestaetigt", "behandlung", bid,
-                       {"adapter": "zwischenablage"}, geraet_id=s.geraet_id)  # fmt: skip
+                       {"adapter": adapter, **({"methode": abgleich} if abgleich else {})}, geraet_id=s.geraet_id)  # fmt: skip
         loesche_audio(k, bid, s.benutzer_id, "uebertragen")
         k.ereignis(
             f"raum:{b['raum_id']}", "uebergabe_status", {"behandlung_id": bid, "status": "uebertragen"}

@@ -1,0 +1,56 @@
+name: windows
+
+# Baut die Einfügehilfe für Windows-PCs und testet sie auf echtem Windows: Logik, Verbindung zum echten
+# Chairside-Server (Platzhalterdaten, Fake-Modell) und das Einfügen in ein fremdes Fenster.
+on:
+  pull_request:
+    paths: ["windows/**", "server/**", ".github/workflows/windows.yml"]
+  push:
+    branches: [main, test]
+    paths: ["windows/**", "server/**", ".github/workflows/windows.yml"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  einfuegehilfe:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - name: Bauen
+        run: dotnet build windows/Einfuegen -c Release
+      - name: Tests mit echtem Server
+        shell: pwsh
+        env:
+          PYTHONUTF8: "1"
+        run: |
+          $ordner = "$env:RUNNER_TEMP\chairside-test"
+          uv sync --frozen --project server
+          $server = Start-Process uv -PassThru -NoNewWindow -WorkingDirectory server -ArgumentList "run","python","-m","tests.windows_testserver",$ordner,"2"
+          foreach ($i in 1..120) { if ((Test-Path "$ordner\bereit") -or $server.HasExited) { break }; Start-Sleep 1 }
+          if (-not (Test-Path "$ordner\bereit")) { throw "Testserver ist nicht bereit" }
+          $env:CHAIRSIDE_TEST_ORDNER = $ordner
+          dotnet test windows/Tests
+          $code = $LASTEXITCODE
+          taskkill /T /F /PID $server.Id | Out-Null
+          exit $code
+      - name: Oberfläche bedienen
+        run: pwsh -STA -File windows/Tests/oberflaeche.ps1 -Exe windows/Einfuegen/bin/Release/net48/Chairside-Einfuegen.exe -Bilder bilder
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: bilder
+          path: bilder
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Chairside-Einfuegen
+          path: |
+            windows/Einfuegen/bin/Release/net48/Chairside-Einfuegen.exe
+            windows/Einfuegen/bin/Release/net48/Chairside-Einfuegen.exe.config

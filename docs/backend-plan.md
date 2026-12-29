@@ -934,6 +934,7 @@ Synchronisation ist idempotent über `(quelle, externe_id)`. Stornierte Termine 
 | Übergabe | Wann | Umsetzung |
 |---|---|---|
 | `zwischenablage` | Pilot, immer als Rückfallebene | Mac-App kopiert den Kartei-Text abschnittsweise; Person bestätigt „eingefügt" |
+| `windows_helfer` | Ordinationssoftware auf Windows-PCs | Einfügehilfe (`windows/`) fügt den Kartei-Text nach Patientenprüfung per Tastendruck ein; Person bestätigt „eingefügt“, siehe [windows-einfuegehilfe.md](windows-einfuegehilfe.md) |
 | `importordner` | wenn die Software Dateien importiert | `bridge` schreibt Datei im verlangten Format, prüft Abholung |
 | `hersteller` | wenn es eine Schnittstelle gibt | API-Aufruf, Rückmeldung als Bestätigung |
 | `bedienungshilfe` | nur wenn sonst nichts geht | Agent am Raum-Mac setzt Text per Accessibility-API; zerbrechlich, nach jedem Software-Update testen |
