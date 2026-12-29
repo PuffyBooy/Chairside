@@ -36,7 +36,7 @@ jobs:
           foreach ($i in 1..120) { if ((Test-Path "$ordner\bereit") -or $server.HasExited) { break }; Start-Sleep 1 }
           if (-not (Test-Path "$ordner\bereit")) { throw "Testserver ist nicht bereit" }
           $env:CHAIRSIDE_TEST_ORDNER = $ordner
-          dotnet test windows/Tests
+          dotnet test windows/Tests -- RunConfiguration.TreatNoTestsAsError=true
           $code = $LASTEXITCODE
           taskkill /T /F /PID $server.Id | Out-Null
           exit $code

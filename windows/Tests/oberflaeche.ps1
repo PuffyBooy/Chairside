@@ -27,6 +27,12 @@ function Suche($prozess, $name, $sekunden = 15) {
         Start-Sleep -Milliseconds 200
     }
     Bild 'fehler'
+    Write-Host "Prozess beendet: $($prozess.HasExited)"
+    $A::RootElement.FindAll($Baum::Children, [System.Windows.Automation.Condition]::TrueCondition) |
+        ForEach-Object { Write-Host "Fenster: $($_.Current.ProcessId) $($_.Current.ClassName) '$($_.Current.Name)'" }
+    $meine = New-Object System.Windows.Automation.PropertyCondition($A::ProcessIdProperty, $prozess.Id)
+    $A::RootElement.FindAll($Baum::Descendants, $meine) |
+        ForEach-Object { Write-Host "  $($_.Current.ControlType.ProgrammaticName) '$($_.Current.Name)'" }
     throw "Nicht gefunden: $name"
 }
 function Klick($e) { $e.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke() }
