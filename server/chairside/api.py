@@ -37,6 +37,7 @@ from chairside.auth import Sitzung
 from chairside.db import Transaktion
 from chairside.fehler import Problem, nicht_gefunden, rolle_fehlt
 from chairside.kern import Kern
+from chairside.weboberflaeche import einbinden
 from chairside.zeit import aus_iso
 
 PREFIX = "/api/v1"
@@ -835,4 +836,5 @@ def erzeuge_app(
         except WebSocketDisconnect:
             return
 
+    einbinden(app, k.daten / "tls" / "ca.pem")
     return app

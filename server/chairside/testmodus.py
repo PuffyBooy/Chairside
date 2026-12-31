@@ -66,6 +66,7 @@ def testdaten(k: Kern, url: str, ca: Path, termine: int) -> dict[str, Any]:
 def starte(e: Einstellungen, daten: Path, neu: bool, termine: int) -> int:
     from chairside import tls
     from chairside.server import _baue_server, ersteinrichtung, notfall_kopplungscode
+    from chairside.weboberflaeche import kopplungslink
 
     if neu and daten.exists():
         shutil.rmtree(daten)
@@ -95,6 +96,7 @@ def starte(e: Einstellungen, daten: Path, neu: bool, termine: int) -> int:
         testdaten(k, lokal, ca, termine)
         with k.sperre:
             code = notfall_kopplungscode(k, ADMIN, mac_raum=RAUM)
+            pc_code = notfall_kopplungscode(k, ADMIN, pc_raum=RAUM)
     except Exception:
         server.should_exit = True
         faden.join(timeout=10)
@@ -118,6 +120,9 @@ def starte(e: Einstellungen, daten: Path, neu: bool, termine: int) -> int:
         )
         + f"  {kopplung}\n"
         f"  (gilt {e.server.kopplungscode_min} min; neuer Code: Testmodus neu starten)\n"
+        "\n"
+        "Raum-PC im Browser (Chrome oder Edge; die Zertifikatswarnung hier am eigenen Rechner bestätigen):\n"
+        f"  {kopplungslink(lokal, pc_code)}\n"
         "\n"
         "Anmelden:     Dr. Platzhalter A (DR-A), PIN 482916\n"
         "              Assistenz Platzhalter B (AS-B), PIN 735104\n"

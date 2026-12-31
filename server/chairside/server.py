@@ -35,21 +35,27 @@ def ersteinrichtung(k: Kern, kuerzel: str, pin: str, anzeigename: str = "Admin")
 
 
 def notfall_kopplungscode(
-    k: Kern, kuerzel: str, ipad_raum: str | None = None, mac_raum: str | None = None
+    k: Kern,
+    kuerzel: str,
+    ipad_raum: str | None = None,
+    mac_raum: str | None = None,
+    pc_raum: str | None = None,
 ) -> str:
     """Neuer Mac-Kopplungscode für einen Admin, falls kein gekoppeltes Gerät mehr da ist.
     Mit `ipad_raum` bzw. `mac_raum` (Raumname) ein Code für ein Raumgerät (iPad oder iMac im Behandlungsraum),
-    z. B. zum Ausprobieren der App."""
+    z. B. zum Ausprobieren der App. `pc_raum`: Windows-PC mit der Oberfläche im Browser; für den Server zählt er
+    wie ein Raum-Mac (Gerätetyp `mac` mit Raum)."""
     with Transaktion(k.conn):
         b = k.conn.execute("SELECT * FROM benutzer WHERE kuerzel = ? AND aktiv = 1", (kuerzel,)).fetchone()
         if b is None or "admin" not in json.loads(b["rollen"]):
             raise RuntimeError(f"Kein aktiver Admin mit Kürzel {kuerzel}")
-        raumname = ipad_raum or mac_raum
+        raumname = ipad_raum or mac_raum or pc_raum
         if raumname:
             r = k.conn.execute("SELECT id FROM raum WHERE name = ?", (raumname,)).fetchone()
             if r is None:
                 raise RuntimeError(f"Kein Raum mit Namen {raumname}")
-            typ, name = ("ipad", f"iPad {raumname}") if ipad_raum else ("mac", f"iMac {raumname}")
+            typ = "ipad" if ipad_raum else "mac"
+            name = f"{'iPad' if ipad_raum else 'iMac' if mac_raum else 'PC'} {raumname}"
             code, _ = auth.erzeuge_kopplungscode(k.conn, k.uhr, k.e.server, typ, r["id"], name, b["id"])
         else:
             code, _ = auth.erzeuge_kopplungscode(
@@ -136,7 +142,12 @@ def befehl(args: argparse.Namespace) -> int:
     if was == "kopplungscode":
         from chairside import tls
 
-        print(f"Kopplungscode: {notfall_kopplungscode(k, args.kuerzel, args.ipad_raum, args.mac_raum)}")
+        code = notfall_kopplungscode(k, args.kuerzel, args.ipad_raum, args.mac_raum, args.pc_raum)
+        print(f"Kopplungscode: {code}")
+        if args.pc_raum:
+            from chairside.weboberflaeche import kopplungslink
+
+            print(f"Am PC öffnen:  {kopplungslink(f'https://{socket.gethostname()}:{e.server.port}', code)}")
         if (tls_ordner / "ca.pem").exists():
             print(f"Fingerabdruck Praxis-CA: {tls.ca_fingerabdruck(tls_ordner / 'ca.pem')}")
         return 0
@@ -313,6 +324,7 @@ def baue_parser(sub: argparse._SubParsersAction) -> None:  # type: ignore[type-a
     g = x.add_mutually_exclusive_group()
     g.add_argument("--ipad-raum", help="Code für ein iPad in diesem Raum (Raumname, z. B. 'Raum 1')")
     g.add_argument("--mac-raum", help="Code für einen iMac in diesem Raum (statt iPad)")
+    g.add_argument("--pc-raum", help="Code und Link für einen Windows-PC in diesem Raum (Browser)")
     w.add_parser("loeschen", help="Löschlauf jetzt ausführen und Bericht zeigen")
     w.add_parser("audit", help="Audit-Kette nachrechnen")
     x = w.add_parser("openapi", help="OpenAPI-Beschreibung ausgeben (Vertrag für die Apps)")

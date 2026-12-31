@@ -70,7 +70,7 @@ Stand: 6. Dezember 2026 · Rev. 3.2 (mit Alex' Antworten auf Q1–Q5 und Testrec
 | Mikrofone | DJI Mic 2, 2 Sender (Ärztin/Arzt, Patient:in), Empfänger per USB-C am iPad, Stereo-Modus | Alex, 5.12. |
 | Assistenz | spricht mit, vorerst ohne Mikro | Alex, 5.12. |
 | Einwilligung | einmal pro Patient:in, gilt bis Widerruf | Alex, 6.12. |
-| Clients | komplett nativ: SwiftUI für iPad und Mac | Alex, 5.12. |
+| Clients | komplett nativ: SwiftUI für iPad und Mac; für den Windows-PC im Behandlungsraum eine Oberfläche im Browser ([raum-pc.md](raum-pc.md)) | Alex, 5.12. und 31.12. |
 | Server | zentral, Clients nur per API; muss kein Mac sein | Alex, 6.12. |
 | Ordinationssoftware | unbekannt; Chairside soll Kalender lesen und Einträge übergeben | offen (Frage Q1) |
 | Recht | Anwalt/Datenschutz noch nicht beauftragt | Alex, 6.12. |
