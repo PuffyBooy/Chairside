@@ -164,6 +164,15 @@ Ruhig und kurz. Bewegung erklärt, was sich geändert hat, und ist nie Dekoratio
 - **Rückfrage (Kernkomponente):** gelber Block mit Symbol, Frage in fett, Zitat kursiv mit Zeitstempel, Antworten als Knöpfe (konkrete Antworten zuerst, dann „Anderer Zahn“, „Nicht dokumentieren“).
 - **Avatar:** Initialen auf Akzent weich (Mac) bzw. grau (iPad, wie in Kontakte).
 
+## Raum-PC (Browser)
+
+Windows-PC im Behandlungsraum, kleiner, fast quadratischer Schirm (5:4), Tastatur unter Schutzfolie, Ordinationssoftware am selben Schirm. Seit 31.12.2026, Umsetzung in `server/chairside/web/`.
+
+- Stil „Klar“ mit denselben Farben, Badges und Wörtern, aber ohne Seitenleiste: ein Schritt pro Ansicht.
+- Hauptaktionen 72 px hoch, andere Knöpfe mindestens 44 px. Alles geht mit der Maus, getippt wird fast nur die PIN.
+- **Leiste** (500 × 76 px) liegt über der Ordinationssoftware und zeigt immer nur Zustand und nächsten Schritt. Beim Prüfen steht die Hauptaktion links unten, weil die Leiste rechts unten aufgeht.
+- Leertaste **halten** startet und beendet, der Knopf füllt sich dabei. Kurzes Antippen löst nichts aus (Wischdesinfektion).
+
 ## Do's und Don'ts
 
 ### Do

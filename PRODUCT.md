@@ -10,12 +10,14 @@ ios
 
 Native Apple-Apps in SwiftUI: iPadOS im Behandlungsraum, macOS für Zentrale und Raum-Mac. Lokaler Zentralserver in der Praxis (`server/`), die Apps sprechen ihn per API an. Design: siehe DESIGN.md (Mac „Klar“, iPad „Apple-Standard“).
 
+Ausnahme seit 31.12.2026 (Alex): Die Pilotpraxis hat weder iPads noch Macs. Für den Windows-PC im Behandlungsraum gibt es eine Oberfläche im Browser (`server/chairside/web/`, docs/raum-pc.md) mit Aufnehmen, Prüfen und Freigeben.
+
 ## Users
 
 - **Zahnärztin/Zahnarzt im Behandlungsraum:** arbeitet am Patienten, oft mit Handschuhen, und hat kaum Aufmerksamkeit für einen Bildschirm. Nutzt das iPad, um den Tagesplan zu sehen, die Aufnahme zu starten und zu stoppen und die Zusammenfassung freizugeben.
 - **Praxisteam an der Zentrale (Mac):** Assistenz und Rezeption verwalten Kalender, Patientenakte, Abrechnung, Lernbausteine und Einstellungen.
 
-Pilot: eine österreichische Zahnarztpraxis, die mit Macs arbeitet.
+Pilot: eine österreichische Zahnarztpraxis, die mit Windows-PCs arbeitet.
 
 ## Product Purpose
 

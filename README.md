@@ -22,6 +22,7 @@ Entwickelt wird zuerst für die Zahnmedizin. Eine zweite Fachversion für **Urol
 | Ordner | Inhalt |
 |---|---|
 | `server/` | Praxisserver in Python: Aufnahme, Transkription, Eintrag nach festem Schema, Regeln für Leistungen, API |
+| `server/chairside/web/` | Oberfläche für den Windows-PC im Behandlungsraum (Browser): [docs/raum-pc.md](docs/raum-pc.md) |
 | `apps/` | Native Apps in SwiftUI: iPad im Behandlungsraum, Mac für die Zentrale |
 | `demo/` | Klickbare Vorschau für GitHub Pages (reines HTML/CSS/JS, ohne Abhängigkeiten) |
 | `docs/` | Plan, Anleitungen, Arbeitsablauf |
