@@ -171,6 +171,13 @@ class AntwortAnfrage(BaseModel):
     wert: str | None = None
 
 
+class UebergabeAnfrage(BaseModel):
+    adapter: str = Field(default="zwischenablage", description="zwischenablage | windows_helfer")
+    abgleich: str | None = Field(
+        default=None, description="Wie die Kartei geprüft wurde: fenstertitel | nummer | von_hand"
+    )
+
+
 class KanalAnfrage(BaseModel):
     L: str
     R: str
@@ -689,8 +696,11 @@ def erzeuge_app(
         return behandlung.arztbrief(kk, s, bid)
 
     @app.post(PREFIX + "/behandlungen/{bid}/uebergabe/bestaetigen", tags=["Freigabe"])
-    def uebergabe_bestaetigen(bid: str, kk: K, s: S, key: IK = None) -> dict[str, Any]:
-        return idempotent(kk, s, key, f"uebergabe:{bid}", lambda: behandlung.uebergabe_bestaetigen(kk, s, bid),
+    def uebergabe_bestaetigen(bid: str, kk: K, s: S, a: UebergabeAnfrage | None = None,
+                              key: IK = None) -> dict[str, Any]:  # fmt: skip
+        a = a or UebergabeAnfrage()
+        return idempotent(kk, s, key, f"uebergabe:{bid}",
+                          lambda: behandlung.uebergabe_bestaetigen(kk, s, bid, a.adapter, a.abgleich),
                           lambda: behandlung.status(kk, s, bid))  # fmt: skip
 
     # ── Live-Aufnahme (Plan 5.3) ─────────────────────────────────────────

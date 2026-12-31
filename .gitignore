@@ -36,3 +36,7 @@ apps/ChairsideKit/.swiftpm/
 xcuserdata/
 DerivedData/
 *.xcuserstate
+
+# Windows-Einfügehilfe (Build)
+windows/**/bin/
+windows/**/obj/

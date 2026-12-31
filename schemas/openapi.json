@@ -3757,6 +3757,23 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/UebergabeAnfrage"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "A"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -4407,6 +4424,30 @@
           "signatur"
         ],
         "title": "TouchIdAnmeldung"
+      },
+      "UebergabeAnfrage": {
+        "properties": {
+          "adapter": {
+            "type": "string",
+            "title": "Adapter",
+            "description": "zwischenablage | windows_helfer",
+            "default": "zwischenablage"
+          },
+          "abgleich": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Abgleich",
+            "description": "Wie die Kartei geprüft wurde: fenstertitel | nummer | von_hand"
+          }
+        },
+        "type": "object",
+        "title": "UebergabeAnfrage"
       },
       "ValidationError": {
         "properties": {
